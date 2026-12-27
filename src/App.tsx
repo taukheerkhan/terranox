@@ -1,0 +1,62 @@
+import React from 'react';
+import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import {
+  BuilderOnboardModal,
+  CompareModal,
+  LoanCallbackModal,
+  VisitPassModal,
+} from './components/Modals';
+import { Footer, Header } from './components/Shell';
+import { TerranoxProvider, useTerranox } from './context/TerranoxContext';
+import { HomePage } from './pages/HomePage';
+import { HowItWorksPage } from './pages/HowItWorksPage';
+import { LoansPage } from './pages/LoansPage';
+import { MasterplanPage } from './pages/MasterplanPage';
+import { PapersPage } from './pages/PapersPage';
+
+const ToastBanner: React.FC = () => {
+  const { toast } = useTerranox();
+  if (!toast) return null;
+  const Icon = toast.tone === 'success' ? CheckCircle2 : toast.tone === 'warn' ? AlertCircle : Info;
+  return (
+    <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 lg:bottom-6">
+      <div className="animate-modal-rise inline-flex items-center gap-2 rounded-full bg-[#1a1a1a] px-4 py-2.5 text-xs font-semibold text-white shadow-xl dark:bg-white dark:text-neutral-900">
+        <Icon className="h-4 w-4 shrink-0" />
+        <span>{toast.message}</span>
+      </div>
+    </div>
+  );
+};
+
+const TerranoxShell: React.FC = () => {
+  const { activePage } = useTerranox();
+  return (
+    <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--ink)]">
+      <Header />
+      <div className="flex-1">
+        {activePage === 'home' && <HomePage />}
+        {activePage === 'masterplan' && <MasterplanPage />}
+        {activePage === 'papers' && <PapersPage />}
+        {activePage === 'loans' && <LoansPage />}
+        {activePage === 'how' && <HowItWorksPage />}
+      </div>
+      <Footer />
+      <VisitPassModal />
+      <CompareModal />
+      <LoanCallbackModal />
+      <BuilderOnboardModal />
+      <ToastBanner />
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <TerranoxProvider>
+        <TerranoxShell />
+      </TerranoxProvider>
+    </ErrorBoundary>
+  );
+}

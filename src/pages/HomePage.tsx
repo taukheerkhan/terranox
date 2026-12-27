@@ -1,0 +1,577 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  BadgeCheck,
+  Box,
+  Building2,
+  CheckCircle2,
+  Clock,
+  Heart,
+  Landmark,
+  LayoutGrid,
+  Map as MapIcon,
+  RotateCcw,
+  Route,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Tag,
+  Waves,
+} from 'lucide-react';
+import heroAerial from '../assets/terranox-hero.jpg';
+import { BidarMap } from '../components/BidarMap';
+import { useTerranox } from '../context/TerranoxContext';
+import { formatINR, formatLakhs } from '../utils/cost';
+
+type CategoryKey = 'all' | 'buda' | 'dtcp' | 'value' | 'lakefront' | 'heritage' | 'highway' | 'luxury';
+
+const CATEGORIES: Array<{ id: CategoryKey; label: string; icon: React.FC<{ className?: string }> }> = [
+  { id: 'all', label: 'All layouts', icon: LayoutGrid },
+  { id: 'buda', label: 'BUDA', icon: ShieldCheck },
+  { id: 'dtcp', label: 'DTCP', icon: CheckCircle2 },
+  { id: 'value', label: 'Under ₹1,200', icon: Tag },
+  { id: 'lakefront', label: 'Lakefront', icon: Waves },
+  { id: 'heritage', label: 'Heritage', icon: Landmark },
+  { id: 'highway', label: 'Highway', icon: Route },
+  { id: 'luxury', label: 'Premium', icon: Sparkles },
+];
+
+export const HomePage: React.FC = () => {
+  const {
+    layouts,
+    navigate,
+    getLayoutCounts,
+    openVisitPass,
+    savedLayoutIds,
+    toggleSaveLayout,
+    setBuilderModalOpen,
+  } = useTerranox();
+
+  const [query, setQuery] = useState('');
+  const [approvalFilter, setApprovalFilter] = useState<'All' | 'BUDA' | 'DTCP'>('All');
+  const [maxRate, setMaxRate] = useState<number>(1600);
+  const [category, setCategory] = useState<CategoryKey>('all');
+  const [showSplitMap, setShowSplitMap] = useState(false);
+  const [mapSelectedId, setMapSelectedId] = useState<string | null>(layouts[0].id);
+
+  const filteredLayouts = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return layouts.filter((l) => {
+      if (approvalFilter !== 'All' && l.approvalType !== approvalFilter) return false;
+      if (l.ratePerSqFt > maxRate) return false;
+      if (q) {
+        const hay = `${l.name} ${l.area} ${l.city} ${l.developerName} ${l.approvalType}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      switch (category) {
+        case 'buda': return l.approvalType === 'BUDA';
+        case 'dtcp': return l.approvalType === 'DTCP';
+        case 'value': return l.ratePerSqFt < 1200;
+        case 'lakefront': return l.categoryTags.includes('lakefront');
+        case 'heritage': return l.categoryTags.includes('heritage');
+        case 'highway': return l.categoryTags.includes('highway');
+        case 'luxury': return l.categoryTags.includes('luxury');
+        default: return true;
+      }
+    });
+  }, [layouts, query, approvalFilter, maxRate, category]);
+
+  const totalPlots = layouts.reduce((acc, l) => acc + l.plots.length, 0);
+  const totalAvailable = layouts.reduce((acc, l) => acc + getLayoutCounts(l.id).available, 0);
+  const hasFilters = query !== '' || approvalFilter !== 'All' || maxRate < 1600 || category !== 'all';
+
+  const resetFilters = () => {
+    setQuery('');
+    setApprovalFilter('All');
+    setMaxRate(1600);
+    setCategory('all');
+  };
+
+  const scrollToListings = () => {
+    document.getElementById('marketplace-feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  return (
+    <main>
+      {/* 1. FULL-BLEED ZILLOW / COMPASS / ZOMATO HERO */}
+      <section className="relative flex min-h-[470px] w-full items-center overflow-hidden bg-[#141414] sm:min-h-[530px]">
+        <img
+          src={heroAerial}
+          alt="Aerial view of verified residential plotted community in Bidar plateau greenery"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+        {/* Crisp editorial dark scrim for effortless text contrast */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(12,12,14,0.46) 0%, rgba(12,12,14,0.52) 55%, rgba(12,12,14,0.72) 100%)',
+          }}
+        />
+
+        <div className="relative z-10 mx-auto w-full max-w-[1160px] px-4 py-14 text-center sm:px-6 lg:px-10">
+          <h1 className="mx-auto max-w-3xl font-display text-[2.35rem] font-extrabold leading-[1.06] tracking-[-0.035em] text-white drop-shadow-sm sm:text-[3.75rem]">
+            Find verified land. Direct from trusted builders.
+          </h1>
+          <p className="mx-auto mt-4 max-w-2xl text-[15.5px] font-medium leading-relaxed text-white/90 sm:text-[18px]">
+            We connect families directly with sanctioned layout developers — live 3D plans, clear legal checks, and zero broker spam.
+          </p>
+
+          {/* Iconic Floating Pure-White Airbnb / Zillow Search Pill */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              scrollToListings();
+            }}
+            className="mx-auto mt-8 max-w-4xl rounded-[24px] bg-white p-2 text-left shadow-[0_18px_50px_rgba(0,0,0,0.32)] sm:rounded-full"
+          >
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-0">
+              <label className="flex min-w-0 flex-[1.45] flex-col rounded-full px-5 py-2.5 transition hover:bg-neutral-100 cursor-text">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900">
+                  Location or builder
+                </span>
+                <input
+                  id="hero-search-input"
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Bidar, Karanja, Surya..."
+                  className="mt-0.5 w-full bg-transparent text-[14px] font-medium text-neutral-900 placeholder:text-neutral-500 outline-none"
+                />
+              </label>
+
+              <span className="hidden h-8 w-px shrink-0 bg-neutral-200 sm:block" />
+
+              <label className="flex min-w-0 flex-1 flex-col rounded-full px-4 py-2.5 transition hover:bg-neutral-100 cursor-pointer">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900">
+                  Approval
+                </span>
+                <select
+                  id="hero-filter-approval"
+                  value={approvalFilter}
+                  onChange={(e) => setApprovalFilter(e.target.value as 'All' | 'BUDA' | 'DTCP')}
+                  className="mt-0.5 w-full bg-transparent text-[14px] font-medium text-neutral-900 outline-none cursor-pointer"
+                >
+                  <option value="All">All (BUDA / DTCP)</option>
+                  <option value="BUDA">BUDA Approved</option>
+                  <option value="DTCP">DTCP Approved</option>
+                </select>
+              </label>
+
+              <span className="hidden h-8 w-px shrink-0 bg-neutral-200 sm:block" />
+
+              <label className="flex min-w-0 flex-1 flex-col rounded-full px-4 py-2.5 transition hover:bg-neutral-100 cursor-pointer">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900">
+                  Max budget
+                </span>
+                <select
+                  id="hero-filter-rate"
+                  value={maxRate}
+                  onChange={(e) => setMaxRate(Number(e.target.value))}
+                  className="mt-0.5 w-full bg-transparent text-[14px] font-medium text-neutral-900 outline-none cursor-pointer"
+                >
+                  <option value={1600}>Any rate / sq.ft</option>
+                  <option value={1450}>Up to ₹1,450 / sq.ft</option>
+                  <option value={1250}>Up to ₹1,250 / sq.ft</option>
+                  <option value={1150}>Up to ₹1,150 / sq.ft</option>
+                  <option value={1050}>Up to ₹1,050 / sq.ft</option>
+                </select>
+              </label>
+
+              <div className="shrink-0 p-1">
+                <button
+                  id="hero-search-submit"
+                  type="submit"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#d93829] px-7 text-[14.5px] font-bold text-white shadow-sm transition hover:bg-[#be2b1e] active:scale-[0.98] sm:w-auto cursor-pointer"
+                >
+                  <Search className="h-4 w-4 stroke-[2.5]" />
+                  <span>Search</span>
+                </button>
+              </div>
+            </div>
+          </form>
+
+          {/* Subtle quick city chip */}
+          <p className="mt-5 text-xs font-medium text-white/85">
+            Live now in <strong className="font-bold text-white">Bidar, Karnataka</strong> · {totalAvailable} of {totalPlots} verified 3D plots available
+          </p>
+        </div>
+      </section>
+
+      {/* 2. SOLID AIRBNB CATEGORY BAR + GRID/SPLIT MAP TOGGLE */}
+      <div className="sticky top-[72px] z-30 border-b border-[var(--border)] bg-[var(--bg)]">
+        <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
+          <div className="no-scrollbar flex items-center gap-7 overflow-x-auto py-3.5">
+            {CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              const active = category === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  id={`cat-tab-${cat.id}`}
+                  type="button"
+                  onClick={() => setCategory(cat.id)}
+                  className={`relative flex shrink-0 flex-col items-center gap-1.5 text-[12px] font-semibold transition cursor-pointer ${
+                    active ? 'text-[var(--ink)]' : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                  <span className="whitespace-nowrap">{cat.label}</span>
+                  {active && (
+                    <span className="absolute -bottom-[14px] left-0 right-0 h-[2px] bg-[var(--ink)]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            id="toggle-split-map"
+            type="button"
+            onClick={() => setShowSplitMap((v) => !v)}
+            className="hidden shrink-0 items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-2 text-[13px] font-semibold text-[var(--ink)] transition hover:bg-[var(--bg-subtle)] md:inline-flex cursor-pointer"
+          >
+            {showSplitMap ? (
+              <>
+                <LayoutGrid className="h-4 w-4" />
+                Show grid
+              </>
+            ) : (
+              <>
+                <MapIcon className="h-4 w-4" />
+                Split map
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* 3. PURE AIRBNB LISTINGS FEED (Full Grid OR Split Map with Price Pins!) */}
+      <section id="marketplace-feed" className="mx-auto max-w-[1380px] scroll-mt-36 px-4 pt-8 pb-6 sm:px-6 lg:px-10">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display text-[1.6rem] font-bold tracking-[-0.025em] text-[var(--ink)] sm:text-[1.85rem]">
+              Verified layouts in Bidar
+            </h2>
+            <p className="mt-0.5 text-sm text-[var(--ink-secondary)]">
+              {filteredLayouts.length} direct-from-builder layout{filteredLayouts.length === 1 ? '' : 's'} · Tap any card to inspect its live 3D plan
+            </p>
+          </div>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Clear filters
+            </button>
+          )}
+        </div>
+
+        {filteredLayouts.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] px-6 py-16 text-center">
+            <h3 className="font-display text-xl font-bold text-[var(--ink)]">No layouts match your search</h3>
+            <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+              Clear your filters to browse all 4 verified plotted layouts in Bidar.
+            </p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="mt-5 rounded-full bg-[#1a1a1a] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 dark:bg-white dark:text-neutral-900 cursor-pointer"
+            >
+              Reset search
+            </button>
+          </div>
+        ) : showSplitMap ? (
+          /* Signature Airbnb/Zillow Split Map View */
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+            <div className="grid gap-6 sm:grid-cols-2 lg:col-span-6">
+              {filteredLayouts.map((layout) => {
+                const counts = getLayoutCounts(layout.id);
+                const isFav = savedLayoutIds.includes(layout.id);
+                const isHighlighted = mapSelectedId === layout.id;
+                const minArea = Math.min(...layout.plots.map((p) => p.areaSqFt));
+                const fromLakhs = formatLakhs(minArea * layout.ratePerSqFt);
+
+                return (
+                  <article
+                    key={layout.id}
+                    onMouseEnter={() => setMapSelectedId(layout.id)}
+                    onClick={() => navigate('masterplan', layout.id)}
+                    className={`group flex flex-col cursor-pointer rounded-2xl transition ${
+                      isHighlighted ? 'ring-2 ring-[var(--ink)] ring-offset-4 ring-offset-[var(--bg)]' : ''
+                    }`}
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[var(--bg-muted)]">
+                      <img
+                        src={layout.heroImage}
+                        alt={layout.name}
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      />
+                      <span className="absolute top-3 left-3 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-neutral-900 shadow-sm">
+                        {layout.approvalType} · 7/7
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleSaveLayout(layout.id);
+                        }}
+                        className="absolute top-3 right-3 text-white drop-shadow cursor-pointer"
+                        aria-label={`Save ${layout.name}`}
+                      >
+                        <Heart className="h-5 w-5" style={{ fill: isFav ? '#d93829' : 'rgba(0,0,0,0.42)', strokeWidth: 2 }} />
+                      </button>
+                    </div>
+                    <div className="mt-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="truncate font-display text-[15px] font-bold text-[var(--ink)]">
+                          {layout.name}
+                        </h3>
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-[var(--ink)]">
+                          <Star className="h-3.5 w-3.5 fill-current" />
+                          {layout.rating.toFixed(1)}
+                        </span>
+                      </div>
+                      <p className="truncate text-[13px] text-[var(--ink-secondary)]">{layout.developerName}</p>
+                      <p className="text-[12.5px] text-[var(--ink-muted)]">{counts.available} plots live · {layout.area}</p>
+                      <p className="mt-1 text-[14px] text-[var(--ink)]">
+                        <strong className="font-mono-tech font-bold">{formatINR(layout.ratePerSqFt)}</strong>
+                        <span className="text-[var(--ink-secondary)]"> / sq.ft · from {fromLakhs}</span>
+                      </p>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+            <div className="lg:sticky lg:top-[152px] lg:col-span-6 lg:h-[620px]">
+              <BidarMap
+                layouts={filteredLayouts}
+                selectedId={mapSelectedId}
+                onSelect={setMapSelectedId}
+                onOpen3D={(id) => navigate('masterplan', id)}
+                onOpenVisit={(l) => openVisitPass(l)}
+                getAvailable={(id) => getLayoutCounts(id).available}
+              />
+            </div>
+          </div>
+        ) : (
+          /* Pure Borderless Airbnb Photo Card Grid (4-col wide / 2-col tablet / 1-col mobile) */
+          <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            {filteredLayouts.map((layout) => {
+              const counts = getLayoutCounts(layout.id);
+              const isFav = savedLayoutIds.includes(layout.id);
+              const minArea = Math.min(...layout.plots.map((p) => p.areaSqFt));
+              const fromLakhs = formatLakhs(minArea * layout.ratePerSqFt);
+
+              return (
+                <article
+                  key={layout.id}
+                  id={`layout-card-${layout.id}`}
+                  className="group flex flex-col cursor-pointer"
+                  onClick={() => navigate('masterplan', layout.id)}
+                >
+                  <div className="relative aspect-[4/3.6] w-full overflow-hidden rounded-[18px] bg-[var(--bg-muted)]">
+                    <img
+                      src={layout.heroImage}
+                      alt={`${layout.name} — verified plotted layout in ${layout.area}, Bidar`}
+                      className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.05]"
+                    />
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/25 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent" />
+
+                    <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-neutral-900 shadow-sm">
+                      <BadgeCheck className="h-3.5 w-3.5 text-[#0f8a5f]" />
+                      Verified · {layout.approvalType}
+                    </span>
+
+                    <button
+                      id={`fav-${layout.code.toLowerCase()}`}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSaveLayout(layout.id);
+                      }}
+                      className="absolute top-3 right-3 text-white drop-shadow transition hover:scale-110 cursor-pointer"
+                      aria-label={isFav ? `Remove ${layout.name} from favorites` : `Save ${layout.name}`}
+                    >
+                      <Heart
+                        className="h-6 w-6"
+                        style={{
+                          fill: isFav ? '#d93829' : 'rgba(0,0,0,0.38)',
+                          stroke: '#ffffff',
+                          strokeWidth: 2,
+                        }}
+                      />
+                    </button>
+
+                    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/62 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm tabular-nums">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#34d399]" />
+                      {counts.available} of 20 live
+                    </span>
+                  </div>
+
+                  {/* Pure 4-line Airbnb listing typography */}
+                  <div className="mt-3 flex flex-1 flex-col">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="truncate font-display text-[15.5px] font-bold text-[var(--ink)]">
+                        {layout.name}
+                      </h3>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[13.5px] font-semibold text-[var(--ink)] tabular-nums">
+                        <Star className="h-3.5 w-3.5 fill-current" />
+                        {layout.rating.toFixed(1)}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[13.5px] text-[var(--ink-secondary)]">
+                      {layout.developerName}
+                    </p>
+                    <p className="text-[13px] text-[var(--ink-muted)]">
+                      {layout.area} · {layout.sizeRangeLabel}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <p className="text-[14.5px] text-[var(--ink)]">
+                        <strong className="font-mono-tech font-bold">{formatINR(layout.ratePerSqFt)}</strong>
+                        <span className="text-[var(--ink-secondary)]"> / sq.ft</span>
+                        <span className="ml-1.5 text-[12px] text-[var(--ink-muted)]">· from {fromLakhs}</span>
+                      </p>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 4. CLEAN BORDERLESS EDITORIAL TRUST STRIP */}
+      <section className="mx-auto max-w-[1380px] px-4 py-10 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-2 divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          {[
+            { num: '4', label: 'Verified layouts in Bidar' },
+            { num: String(totalPlots), label: 'Interactive 3D plots' },
+            { num: '7-Pt', label: 'Legal document check' },
+            { num: '75%', label: 'Max partner bank loan' },
+          ].map((stat) => (
+            <div key={stat.label} className="py-6 text-center sm:py-8">
+              <div className="font-display text-3xl font-extrabold tracking-tight text-[var(--ink)] tabular-nums sm:text-4xl">
+                {stat.num}
+              </div>
+              <div className="mt-1 text-xs font-medium text-[var(--ink-secondary)] sm:text-sm">
+                {stat.label}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 5. ZOMATO-STYLE TOP BUILDERS DIRECTORY */}
+      <section className="mx-auto max-w-[1380px] px-4 py-8 sm:px-6 lg:px-10">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="font-display text-[1.5rem] font-bold tracking-[-0.025em] text-[var(--ink)] sm:text-[1.75rem]">
+              Verified builder partners
+            </h2>
+            <p className="mt-0.5 text-sm text-[var(--ink-secondary)]">
+              Direct developer desks — no third-party broker syndicates.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('how')}
+            className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--ink)] underline underline-offset-4 hover:opacity-75 cursor-pointer"
+          >
+            How verification works
+          </button>
+        </div>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {layouts.map((layout) => {
+            const avail = getLayoutCounts(layout.id).available;
+            return (
+              <button
+                key={layout.id}
+                type="button"
+                onClick={() => navigate('masterplan', layout.id)}
+                className="flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 text-left transition hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-card)] cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--bg-muted)] font-display text-sm font-extrabold text-[var(--ink)]">
+                    {layout.builderInitials}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink)]">
+                    <Star className="h-3.5 w-3.5 fill-current" />
+                    {layout.rating.toFixed(1)}
+                  </span>
+                </div>
+                <div className="mt-3.5 flex items-center gap-1.5">
+                  <h3 className="truncate font-display text-[15px] font-bold text-[var(--ink)]">
+                    {layout.developerName}
+                  </h3>
+                  <BadgeCheck className="h-4 w-4 shrink-0 text-[#0f8a5f]" />
+                </div>
+                <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                  {layout.builderProjectsDelivered} layouts delivered · {layout.city}
+                </p>
+                <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs text-[var(--ink-secondary)]">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" />
+                    {layout.builderResponseTime}
+                  </span>
+                  <span className="font-semibold text-[var(--ink)]">{avail} plots live</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 6. TWO-SIDED MEDIATOR CTA — "AIRBNB HOST / ZOMATO RESTAURANT PARTNER" STYLE */}
+      <section className="mx-auto max-w-[1380px] px-4 py-10 sm:px-6 lg:px-10">
+        <div className="grid overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--bg-subtle)] lg:grid-cols-12">
+          <div className="flex flex-col justify-center p-8 sm:p-12 lg:col-span-6">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--brand-soft)] px-3 py-1 text-xs font-bold text-[var(--brand)]">
+              <Building2 className="h-3.5 w-3.5" />
+              For builders & layout owners
+            </span>
+            <h2 className="mt-4 font-display text-2xl font-extrabold leading-tight tracking-tight text-[var(--ink)] sm:text-4xl">
+              List your sanctioned layout on Terranox.
+            </h2>
+            <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-[var(--ink-secondary)]">
+              Just like restaurants grow on Swiggy and Zomato, verified developers reach high-intent
+              local, Bengaluru, Hyderabad, and NRI buyers with live 3D plans and timestamped gate visits.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <button
+                id="cta-builder-list"
+                type="button"
+                onClick={() => setBuilderModalOpen(true)}
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#1a1a1a] px-7 text-sm font-bold text-white transition hover:opacity-90 dark:bg-white dark:text-neutral-900 cursor-pointer"
+              >
+                Partner with us
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('masterplan')}
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg)] px-6 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-muted)] cursor-pointer"
+              >
+                <Box className="h-4 w-4" />
+                See live 3D demo
+              </button>
+            </div>
+          </div>
+
+          <div className="relative h-72 lg:col-span-6 lg:h-auto lg:min-h-[380px]">
+            <img
+              src={layouts[3].heroImage}
+              alt="Bidar Fort View Estates overlooking historic fort wall"
+              className="h-full w-full object-cover"
+            />
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+};

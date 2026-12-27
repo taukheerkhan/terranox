@@ -1,0 +1,205 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    /* World-class Airbnb / Zomato / Compass light canvas */
+    --bg: #ffffff;
+    --bg-subtle: #f7f7f5;
+    --bg-elevated: #ffffff;
+    --bg-muted: #f2f2ef;
+    --ink: #1a1a1a;
+    --ink-secondary: #5a5a5a;
+    --ink-muted: #767676;
+    --border: #ebebeb;
+    --border-strong: #d4d4d4;
+
+    /* Iconic warm marketplace coral-terracotta accent (Airbnb/Zomato warmth) */
+    --brand: #d93829;
+    --brand-hover: #be2b1e;
+    --brand-soft: #fdf0ee;
+    --brand-ink: #ffffff;
+
+    /* Active layout accent defaults to brand; harmonizes inside 3D explorer */
+    --accent: #d93829;
+    --accent-soft: rgba(217, 56, 41, 0.1);
+    --accent-ink: #ffffff;
+
+    /* Live plot status palette */
+    --status-available: #0f8a5f;
+    --status-available-soft: #e6f5ef;
+    --status-hold: #c97a00;
+    --status-hold-soft: #fef4e0;
+    --status-booked: #1d5ed6;
+    --status-booked-soft: #e9f1fe;
+    --status-sold: #c92a2a;
+    --status-sold-soft: #fdecec;
+
+    --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.06);
+    --shadow-float: 0 6px 24px rgba(0, 0, 0, 0.10), 0 1px 4px rgba(0, 0, 0, 0.05);
+    --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.22);
+
+    --font-display: 'DM Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Inter', 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  .dark {
+    --bg: #0f1115;
+    --bg-subtle: #15181e;
+    --bg-elevated: #171b22;
+    --bg-muted: #1f242e;
+    --ink: #f5f5f7;
+    --ink-secondary: #b0b6c2;
+    --ink-muted: #7f8796;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+
+    --brand: #f25f4c;
+    --brand-hover: #f57363;
+    --brand-soft: rgba(242, 95, 76, 0.14);
+    --brand-ink: #ffffff;
+
+    --accent: #f25f4c;
+    --accent-soft: rgba(242, 95, 76, 0.16);
+    --accent-ink: #ffffff;
+
+    --status-available: #34d399;
+    --status-available-soft: rgba(16, 185, 129, 0.18);
+    --status-hold: #fbbf24;
+    --status-hold-soft: rgba(245, 158, 11, 0.18);
+    --status-booked: #60a5fa;
+    --status-booked-soft: rgba(59, 130, 246, 0.18);
+    --status-sold: #f87171;
+    --status-sold-soft: rgba(239, 68, 68, 0.18);
+
+    --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.36);
+    --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.45);
+    --shadow-modal: 0 28px 70px rgba(0, 0, 0, 0.65);
+  }
+
+  /* Respect user's requested layout theme colors inside 3D/Papers accents while keeping home pure marketplace */
+  [data-layout-theme="emerald"] {
+    --layout-accent: #059669;
+    --layout-accent-soft: rgba(5, 150, 105, 0.12);
+  }
+  [data-layout-theme="royal"] {
+    --layout-accent: #2563eb;
+    --layout-accent-soft: rgba(37, 99, 235, 0.12);
+  }
+  [data-layout-theme="forest"] {
+    --layout-accent: #15803d;
+    --layout-accent-soft: rgba(21, 128, 61, 0.12);
+  }
+  [data-layout-theme="amethyst"] {
+    --layout-accent: #7c3aed;
+    --layout-accent-soft: rgba(124, 58, 237, 0.12);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-family: var(--font-sans);
+    background-color: var(--bg);
+    color: var(--ink);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg);
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tech {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Crisp marketplace card & range slider */
+.mp-surface {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+
+.mp-shadow-float {
+  box-shadow: var(--shadow-float);
+}
+
+.mp-shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+input[type="range"].mp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--border-strong);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].mp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--brand);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+input[type="range"].mp-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"].mp-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--brand);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+@keyframes modalRise {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-modal-rise {
+  animation: modalRise 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
