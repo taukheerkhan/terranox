@@ -96,7 +96,7 @@ export const BidarMap: React.FC<BidarMapProps> = ({
         Bidar, Karnataka · {layouts.length} verified layouts
       </div>
 
-      {/* Airbnb-style Interactive Price-Pill Pins */}
+      {/* Interactive Price-Pill Pins */}
       {layouts.map((layout) => {
         const pos = PIN_POSITIONS[layout.id] ?? { x: '50%', y: '50%' };
         const isSelected = layout.id === selectedId;
@@ -122,7 +122,7 @@ export const BidarMap: React.FC<BidarMapProps> = ({
         );
       })}
 
-      {/* Floating Airbnb Mini-Card when a price pin is selected */}
+      {/* Floating Preview Mini-Card when a price pin is selected */}
       {active && (
         <div className="animate-modal-rise absolute bottom-4 left-4 right-4 z-30 mx-auto max-w-sm overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-2xl">
           <button

@@ -4,14 +4,17 @@ import {
   BadgeCheck,
   Building2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   ExternalLink,
   Eye,
   GraduationCap,
   Heart,
   Landmark,
-  LayoutGrid,
+  Layers,
   List,
+  Map as MapIcon,
   MapPin,
   Maximize2,
   MessageCircle,
@@ -29,6 +32,7 @@ import {
   TrainFront,
   X,
 } from 'lucide-react';
+import { Masterplan2D, type Masterplan2DHandle } from '../components/Masterplan2D';
 import { MasterplanScene, type MasterplanSceneHandle } from '../components/MasterplanScene';
 import { useTerranox } from '../context/TerranoxContext';
 import { STATUS_META } from '../data/layouts';
@@ -69,11 +73,12 @@ export const MasterplanPage: React.FC = () => {
   } = useTerranox();
 
   const sceneRef = useRef<MasterplanSceneHandle | null>(null);
+  const map2dRef = useRef<Masterplan2DHandle | null>(null);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
+  const [mapDim, setMapDim] = useState<'2d' | '3d'>('3d');
   const [filter, setFilter] = useState<PlotFilter>('all');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showDemoFlip, setShowDemoFlip] = useState(false);
-  const [showVillas, setShowVillas] = useState(true);
   const [compassDeg, setCompassDeg] = useState(0);
 
   useEffect(() => {
@@ -116,6 +121,39 @@ export const MasterplanPage: React.FC = () => {
     [activePlot, activeLayout.ratePerSqFt]
   );
   const saved = isShortlisted(activeLayout.id, activePlot.id);
+  const activePlotIdx = Math.max(0, activeLayout.plots.findIndex((p) => p.id === activePlot.id));
+
+  const focusOnMap = (plot: typeof activePlot, targetDim: '2d' | '3d' = mapDim) => {
+    setTimeout(() => {
+      if (targetDim === '2d') map2dRef.current?.focusPlot(plot);
+      else sceneRef.current?.focusPlot(plot);
+    }, 60);
+  };
+
+  const stepPlot = (delta: number) => {
+    const len = activeLayout.plots.length;
+    const nextPlot = activeLayout.plots[(activePlotIdx + delta + len) % len];
+    setSelectedPlotId(nextPlot.id);
+    if (viewMode === 'map') {
+      if (mapDim === '2d') map2dRef.current?.focusPlot(nextPlot);
+      else sceneRef.current?.focusPlot(nextPlot);
+    }
+  };
+
+  const handleZoomIn = () => {
+    if (mapDim === '2d') map2dRef.current?.zoomIn();
+    else sceneRef.current?.zoomIn();
+  };
+
+  const handleZoomOut = () => {
+    if (mapDim === '2d') map2dRef.current?.zoomOut();
+    else sceneRef.current?.zoomOut();
+  };
+
+  const handleResetView = () => {
+    if (mapDim === '2d') map2dRef.current?.resetView();
+    else sceneRef.current?.resetView();
+  };
 
   const filterPills: Array<{ id: PlotFilter; label: string }> = [
     { id: 'all', label: `All (${totalPlots})` },
@@ -236,85 +274,143 @@ export const MasterplanPage: React.FC = () => {
 
         <div className="inline-flex w-fit items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-1">
           <button
-            id="toggle-map-view"
+            id="toggle-map-2d"
             type="button"
-            onClick={() => setViewMode('map')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-              viewMode === 'map'
+            onClick={() => {
+              setViewMode('map');
+              setMapDim('2d');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+              viewMode === 'map' && mapDim === '2d'
                 ? 'bg-[var(--bg)] text-[var(--ink)] shadow-xs'
                 : 'text-[var(--ink-secondary)]'
             }`}
           >
-            <LayoutGrid className="h-3.5 w-3.5" />
+            <MapIcon className="h-3.5 w-3.5" />
+            2D Map
+          </button>
+          <button
+            id="toggle-map-view"
+            type="button"
+            onClick={() => {
+              setViewMode('map');
+              setMapDim('3d');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+              viewMode === 'map' && mapDim === '3d'
+                ? 'bg-[var(--bg)] text-[var(--ink)] shadow-xs'
+                : 'text-[var(--ink-secondary)]'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
             3D Map
           </button>
           <button
             id="toggle-list-view"
             type="button"
             onClick={() => setViewMode('list')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
               viewMode === 'list'
                 ? 'bg-[var(--bg)] text-[var(--ink)] shadow-xs'
                 : 'text-[var(--ink-secondary)]'
             }`}
           >
             <List className="h-3.5 w-3.5" />
-            List View
+            List
           </button>
         </div>
       </div>
 
-      {/* Main Split: 3D Explorer (8 cols) + Sticky Plot Booking Card (4 cols) */}
+      {/* Main Split: 2D / 3D Explorer (8 cols) + Sticky Plot Booking Card (4 cols) */}
       <div className="mt-5 grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="min-w-0 lg:col-span-8">
           {viewMode === 'map' ? (
             <div
               className={
                 isFullscreen
-                  ? 'fixed inset-0 z-50 flex flex-col bg-[var(--bg)]'
+                  ? 'fixed inset-0 z-[60] flex flex-col bg-[var(--bg)]'
                   : 'flex flex-col overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--bg-elevated)] mp-shadow-card'
               }
             >
-              {/* Crisp Single-Row 3D Toolbar (includes single global Day/Night toggle in fullscreen!) */}
+              {/* Crisp Single-Row Map Toolbar: 2D | 3D | Top (3D) | Zoom | Reset | Day/Night | Fullscreen */}
               <div className="flex items-center justify-between gap-1.5 border-b border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 sm:px-4 sm:py-2.5">
                 <div className="flex items-center gap-1 sm:gap-1.5">
-                  <button type="button" onClick={() => sceneRef.current?.set3DView()} className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-1.5 text-[11px] font-bold text-[var(--ink)] cursor-pointer sm:px-2.5 sm:text-[11.5px]">3D</button>
-                  <button type="button" onClick={() => sceneRef.current?.setTopPlan()} className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-1.5 text-[11px] font-bold text-[var(--ink)] cursor-pointer sm:px-2.5 sm:text-[11.5px]">Top</button>
-                  <button
-                    id="btn-toggle-villas"
-                    type="button"
-                    onClick={() => setShowVillas((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold transition cursor-pointer sm:px-2.5 sm:text-[11.5px] ${
-                      showVillas
-                        ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]'
-                        : 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
-                    }`}
-                  >
-                    Villas
-                  </button>
-                  <div className="hidden overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] sm:inline-flex">
-                    <button type="button" onClick={() => sceneRef.current?.zoomOut()} className="px-2 py-1.5 text-[var(--ink)] hover:bg-[var(--border)] cursor-pointer" aria-label="Zoom out"><Minus className="h-3.5 w-3.5" /></button>
-                    <span className="w-px bg-[var(--border-strong)]" />
-                    <button type="button" onClick={() => sceneRef.current?.zoomIn()} className="px-2 py-1.5 text-[var(--ink)] hover:bg-[var(--border)] cursor-pointer" aria-label="Zoom in"><Plus className="h-3.5 w-3.5" /></button>
+                  <div className="inline-flex overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-0.5">
+                    <button
+                      id="btn-mode-2d"
+                      type="button"
+                      onClick={() => setMapDim('2d')}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer sm:px-3 sm:text-[11.5px] ${
+                        mapDim === '2d'
+                          ? 'bg-[var(--ink)] text-[var(--bg)] shadow-xs'
+                          : 'text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      2D
+                    </button>
+                    <button
+                      id="btn-mode-3d"
+                      type="button"
+                      onClick={() => setMapDim('3d')}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer sm:px-3 sm:text-[11.5px] ${
+                        mapDim === '3d'
+                          ? 'bg-[var(--ink)] text-[var(--bg)] shadow-xs'
+                          : 'text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      3D
+                    </button>
                   </div>
-                  <button type="button" onClick={() => sceneRef.current?.resetView()} className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-1.5 text-[11px] font-bold text-[var(--ink)] cursor-pointer sm:px-2.5 sm:text-[11.5px]" aria-label="Reset camera">
+
+                  {mapDim === '3d' && (
+                    <button
+                      id="btn-top-plan"
+                      type="button"
+                      onClick={() => sceneRef.current?.setTopPlan()}
+                      className="hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11.5px] font-bold text-[var(--ink)] hover:bg-[var(--border)] cursor-pointer sm:inline-flex"
+                    >
+                      Top
+                    </button>
+                  )}
+
+                  <div className="hidden overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] sm:inline-flex">
+                    <button type="button" onClick={handleZoomOut} className="px-2 py-1.5 text-[var(--ink)] hover:bg-[var(--border)] cursor-pointer" aria-label="Zoom out"><Minus className="h-3.5 w-3.5" /></button>
+                    <span className="w-px bg-[var(--border-strong)]" />
+                    <button type="button" onClick={handleZoomIn} className="px-2 py-1.5 text-[var(--ink)] hover:bg-[var(--border)] cursor-pointer" aria-label="Zoom in"><Plus className="h-3.5 w-3.5" /></button>
+                  </div>
+
+                  <button
+                    id="btn-reset-map"
+                    type="button"
+                    onClick={handleResetView}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-1.5 text-[11px] font-bold text-[var(--ink)] hover:bg-[var(--border)] cursor-pointer sm:px-2.5 sm:text-[11.5px]"
+                    aria-label="Reset view"
+                  >
                     <RotateCcw className="h-3 w-3" />
                     <span className="hidden sm:inline">Reset</span>
                   </button>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {isFullscreen && (
-                    <button
-                      type="button"
-                      onClick={toggleTheme}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ink)] cursor-pointer"
-                      aria-label={`Switch to ${theme === 'light' ? 'Night' : 'Day'} mode`}
-                    >
-                      {theme === 'light' ? <Sun className="h-3.5 w-3.5 text-amber-500" /> : <Moon className="h-3.5 w-3.5 text-indigo-300" />}
-                      <span>{theme === 'light' ? 'Day' : 'Night'}</span>
-                    </button>
-                  )}
+                  <button
+                    id="btn-map-theme-toggle"
+                    type="button"
+                    onClick={toggleTheme}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ink)] hover:bg-[var(--border)] cursor-pointer sm:text-[11.5px]"
+                    aria-label={`Switch to ${theme === 'light' ? 'Night' : 'Day'} mode`}
+                  >
+                    {theme === 'light' ? (
+                      <>
+                        <Sun className="h-3.5 w-3.5 text-amber-500" />
+                        <span>Day</span>
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="h-3.5 w-3.5 text-indigo-300" />
+                        <span>Night</span>
+                      </>
+                    )}
+                  </button>
 
                   <button
                     id="btn-fullscreen-3d"
@@ -326,33 +422,45 @@ export const MasterplanPage: React.FC = () => {
                       <>
                         <Minimize2 className="h-3.5 w-3.5" />
                         <span>Exit</span>
-                        <span className="hidden sm:inline"> Fullscreen</span>
+                        <span className="hidden sm:inline"> Full</span>
                       </>
                     ) : (
                       <>
                         <Maximize2 className="h-3.5 w-3.5" />
-                        <span>Fullscreen</span>
-                        <span className="hidden sm:inline"> 3D</span>
+                        <span>Full</span>
+                        <span className="hidden sm:inline">screen</span>
                       </>
                     )}
                   </button>
                 </div>
               </div>
 
-              {/* Three.js Canvas */}
+              {/* Interactive 2D CAD SVG or Three.js 3D Canvas */}
               <div className={isFullscreen ? 'relative flex-1 min-h-0' : 'relative h-[400px] sm:h-[490px] lg:h-[520px]'}>
-                <MasterplanScene
-                  ref={sceneRef}
-                  layout={activeLayout}
-                  statusMap={statusMap}
-                  filteredPlotIds={filteredIds}
-                  selectedPlotId={activePlot.id}
-                  onSelectPlot={(id) => setSelectedPlotId(id)}
-                  isFullscreen={isFullscreen}
-                  isDark={theme === 'dark'}
-                  showVillas={showVillas}
-                  onAzimuthChange={setCompassDeg}
-                />
+                {mapDim === '2d' ? (
+                  <Masterplan2D
+                    key={activeLayout.id}
+                    ref={map2dRef}
+                    layout={activeLayout}
+                    statusMap={statusMap}
+                    filteredPlotIds={filteredIds}
+                    selectedPlotId={activePlot.id}
+                    onSelectPlot={(id) => setSelectedPlotId(id)}
+                    isDark={theme === 'dark'}
+                  />
+                ) : (
+                  <MasterplanScene
+                    ref={sceneRef}
+                    layout={activeLayout}
+                    statusMap={statusMap}
+                    filteredPlotIds={filteredIds}
+                    selectedPlotId={activePlot.id}
+                    onSelectPlot={(id) => setSelectedPlotId(id)}
+                    isFullscreen={isFullscreen}
+                    isDark={theme === 'dark'}
+                    onAzimuthChange={setCompassDeg}
+                  />
+                )}
 
                 {/* Top-left legend */}
                 <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)]/95 px-3 py-1.5 text-[10.5px] font-semibold text-[var(--ink)] shadow-sm sm:text-[11px]">
@@ -369,14 +477,14 @@ export const MasterplanPage: React.FC = () => {
                   ))}
                 </div>
 
-                {/* Top-right rotating Vastu Compass */}
+                {/* Top-right rotating Vastu Compass (fixed North in 2D) */}
                 <div
                   className="pointer-events-none absolute top-3 right-3 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/95 shadow-sm"
                   aria-label="Compass showing North"
                 >
                   <div
                     className="relative flex h-8 w-8 items-center justify-center transition-transform duration-100"
-                    style={{ transform: `rotate(${-compassDeg}deg)` }}
+                    style={{ transform: `rotate(${mapDim === '2d' ? 0 : -compassDeg}deg)` }}
                   >
                     <span className="absolute -top-0.5 text-[9px] font-extrabold text-[var(--brand)]">N</span>
                     <span className="h-3.5 w-[2px] -translate-y-0.5 rounded-full bg-[var(--brand)]" />
@@ -386,11 +494,13 @@ export const MasterplanPage: React.FC = () => {
 
                 {!isFullscreen && (
                   <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-                    <span className="whitespace-nowrap rounded-full bg-[var(--bg)]/95 px-3 py-1 text-[10.5px] font-semibold text-[var(--ink)] shadow-sm sm:hidden">
-                      Swipe to scroll · Fullscreen to orbit
-                    </span>
-                    <span className="hidden rounded-full bg-[var(--bg)]/95 px-3 py-1 text-[11px] font-semibold text-[var(--ink)] shadow-sm sm:inline-flex">
-                      Drag to orbit · Tap Fullscreen for zoom · Click any plot
+                    <span className={mapDim === '2d' ? 'ml-28 whitespace-nowrap rounded-full bg-[var(--bg)]/95 px-2.5 py-1 text-[10.5px] font-semibold text-[var(--ink)] shadow-sm sm:ml-0 sm:px-3 sm:text-[11px]' : 'whitespace-nowrap rounded-full bg-[var(--bg)]/95 px-2.5 py-1 text-[10.5px] font-semibold text-[var(--ink)] shadow-sm sm:px-3 sm:text-[11px]'}>
+                      <span className="sm:hidden">{mapDim === '2d' ? 'Pinch · Tap plot' : 'Orbit · Pinch · Tap'}</span>
+                      <span className="hidden sm:inline">
+                        {mapDim === '2d'
+                          ? 'Drag or pinch to zoom · Click any plot'
+                          : '1-finger orbit · 2-finger pinch · Click any plot'}
+                      </span>
                     </span>
                     <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--bg)]/95 px-2.5 py-1 font-mono-tech text-[10.5px] font-bold text-[var(--ink)] shadow-sm">
                       {filteredPlots.length}/{totalPlots}
@@ -435,7 +545,8 @@ export const MasterplanPage: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setSelectedPlotId(p.id);
-                        sceneRef.current?.focusPlot(p);
+                        if (mapDim === '2d') map2dRef.current?.focusPlot(p);
+                        else sceneRef.current?.focusPlot(p);
                       }}
                       className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono-tech text-[11px] font-bold transition cursor-pointer ${
                         isActive
@@ -452,14 +563,23 @@ export const MasterplanPage: React.FC = () => {
             </div>
           ) : (
             <div className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--bg-elevated)] mp-shadow-card">
-              <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-5 py-4">
                 <div>
                   <h2 className="font-display text-base font-bold text-[var(--ink)]">Live Plot Inventory</h2>
                   <p className="text-xs text-[var(--ink-muted)]">{filteredPlots.length} of {totalPlots} sanctioned plots</p>
                 </div>
+                <button
+                  id="list-reset-demo"
+                  type="button"
+                  onClick={resetDemoStatuses}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Reset demo
+                </button>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left text-sm">
+                <table className="w-full min-w-[640px] text-left text-sm">
                   <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                     <tr>
                       <th className="px-4 py-3">Plot</th>
@@ -469,7 +589,7 @@ export const MasterplanPage: React.FC = () => {
                       <th className="px-4 py-3">Road</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3 text-right">All-In Est.</th>
-                      <th className="px-4 py-3 text-right">3D</th>
+                      <th className="px-4 py-3 text-right">View</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border)]">
@@ -497,19 +617,35 @@ export const MasterplanPage: React.FC = () => {
                           </td>
                           <td className="px-4 py-3 text-right font-mono-tech text-xs font-bold text-[var(--ink)]">{formatLakhs(pc.totalEstimate)}</td>
                           <td className="px-4 py-3 text-right">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedPlotId(p.id);
-                                setViewMode('map');
-                                setTimeout(() => sceneRef.current?.focusPlot(p), 80);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] cursor-pointer"
-                            >
-                              <Eye className="h-3 w-3" />
-                              3D
-                            </button>
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedPlotId(p.id);
+                                  setMapDim('2d');
+                                  setViewMode('map');
+                                  focusOnMap(p, '2d');
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 py-1 text-[11px] font-bold text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                              >
+                                2D
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedPlotId(p.id);
+                                  setMapDim('3d');
+                                  setViewMode('map');
+                                  focusOnMap(p, '3d');
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 py-1 text-[11px] font-bold text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                              >
+                                <Eye className="h-3 w-3" />
+                                3D
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -549,15 +685,35 @@ export const MasterplanPage: React.FC = () => {
                 Plot #{activePlot.number}
               </h2>
             </div>
-            <button
-              id="btn-save-shortlist"
-              type="button"
-              onClick={() => toggleShortlist(activeLayout.id, activePlot.id)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-              aria-label="Save plot to compare"
-            >
-              <Heart className="h-5 w-5" style={{ color: saved ? 'var(--brand)' : 'var(--ink-secondary)', fill: saved ? 'var(--brand)' : 'none' }} />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                id="btn-prev-plot"
+                type="button"
+                onClick={() => stepPlot(-1)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--ink-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)] cursor-pointer"
+                aria-label="Previous plot"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                id="btn-next-plot"
+                type="button"
+                onClick={() => stepPlot(1)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--ink-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)] cursor-pointer"
+                aria-label="Next plot"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button
+                id="btn-save-shortlist"
+                type="button"
+                onClick={() => toggleShortlist(activeLayout.id, activePlot.id)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                aria-label="Save plot to compare"
+              >
+                <Heart className="h-4.5 w-4.5" style={{ color: saved ? 'var(--brand)' : 'var(--ink-secondary)', fill: saved ? 'var(--brand)' : 'none' }} />
+              </button>
+            </div>
           </div>
 
           <div className="mt-2 flex items-center gap-2">

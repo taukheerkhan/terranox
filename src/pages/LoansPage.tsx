@@ -63,6 +63,36 @@ export const LoansPage: React.FC = () => {
             <input id="emi-tenure" type="range" min={3} max={20} step={1} value={tenureYears} onChange={(e) => setTenureYears(Number(e.target.value))} className="mp-slider mt-3 w-full" />
             <div className="mt-1 flex justify-between text-[11px] text-[var(--ink-muted)]"><span>3 yrs</span><span>10 yrs</span><span>20 yrs</span></div>
           </div>
+          <div>
+            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+              Quick plot presets (75% LTV · {activeLayout.name.split(' ')[0]})
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: '30×40 (1,200 sf)', area: 1200 },
+                { label: '30×50 (1,500 sf)', area: 1500 },
+                { label: '40×50 (2,000 sf)', area: 2000 },
+              ].map((preset) => {
+                const rawLoan = Math.round((preset.area * activeLayout.ratePerSqFt * 0.75) / 50000) * 50000;
+                const clampedLoan = Math.min(6000000, Math.max(300000, rawLoan));
+                const active = loanAmount === clampedLoan;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setLoanAmount(clampedLoan)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]'
+                        : 'border-[var(--border-strong)] bg-[var(--bg)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {preset.label} · {formatLakhs(clampedLoan)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <p className="text-xs text-[var(--ink-muted)]">
             Reference: a 30×40 plot at {activeLayout.name} starts around {formatLakhs(1200 * activeLayout.ratePerSqFt)}.
           </p>

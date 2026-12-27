@@ -149,7 +149,7 @@ export const Header: React.FC = () => {
                 id={`nav-mobile-${tab.id}`}
                 type="button"
                 onClick={() => navigate(tab.id)}
-                className="flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10.5px] font-medium transition cursor-pointer"
+                className="flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10.5px] font-medium transition-transform duration-75 active:scale-95 touch-manipulation cursor-pointer"
                 style={{ color: active ? 'var(--brand)' : 'var(--ink-muted)' }}
               >
                 <Icon className={`h-5 w-5 ${active ? 'stroke-[2.3]' : 'stroke-[1.75]'}`} />

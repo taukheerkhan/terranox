@@ -31,7 +31,6 @@ interface MasterplanSceneProps {
   onSelectPlot: (plotId: string) => void;
   isFullscreen: boolean;
   isDark: boolean; // Single global Day (false) / Night (true) state!
-  showVillas: boolean;
   onAzimuthChange?: (deg: number) => void;
 }
 
@@ -45,7 +44,6 @@ interface PlotEntry {
   plaqueMat: THREE.MeshBasicMaterial;
   beaconGroup: THREE.Group;
   beaconMat: THREE.MeshBasicMaterial;
-  villa: THREE.Group;
   baseY: number;
 }
 
@@ -65,20 +63,20 @@ const ARCH_STATUS_HEX: Record<PlotStatus, number> = {
 };
 
 function getFramedPose(aspect: number, mode: '3d' | 'top') {
-  const safe = Math.max(0.62, aspect || 1.5);
-  const narrowScale = safe < 1.45 ? 1.52 / safe : 1.0;
+  const safe = Math.max(0.66, aspect || 1.5);
+  const narrowScale = safe < 1.45 ? 1.38 / safe : 1.0;
 
   if (mode === 'top') {
     return {
-      pos: new THREE.Vector3(0, Math.min(172, 92 * narrowScale), 0.01),
+      pos: new THREE.Vector3(0, Math.min(165, 88 * narrowScale), 0.01),
       target: new THREE.Vector3(0, 0, 1.0),
     };
   }
   return {
     pos: new THREE.Vector3(
-      safe >= 1.2 ? 16 : 0,
-      Math.min(102, 48 * narrowScale),
-      Math.min(156, 80 * narrowScale)
+      safe >= 1.2 ? 14 : 0,
+      Math.min(108, 56 * narrowScale),
+      Math.min(138, 64 * narrowScale)
     ),
     target: new THREE.Vector3(0, 0, 1.5),
   };
@@ -165,39 +163,6 @@ function buildShrub(mat: THREE.Material, scale = 1): THREE.Mesh {
   return m;
 }
 
-function buildVillaModel(wM: number, dM: number, wallMat: THREE.Material, timberMat: THREE.Material, slabMat: THREE.Material, winMat: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  const vw = Math.min(wM * 0.62, 3.0);
-  const vd = Math.min(dM * 0.42, 3.8);
-
-  const gf = new THREE.Mesh(new THREE.BoxGeometry(vw, 1.3, vd), wallMat);
-  gf.position.set(0, 0.65, -0.3);
-  gf.castShadow = true;
-  g.add(gf);
-
-  const uf = new THREE.Mesh(new THREE.BoxGeometry(vw * 0.9, 1.2, vd * 0.72), wallMat);
-  uf.position.set(-0.06, 1.9, -0.58);
-  uf.castShadow = true;
-  g.add(uf);
-
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(vw * 1.04, 0.14, vd * 0.84), slabMat);
-  roof.position.set(-0.05, 2.57, -0.55);
-  g.add(roof);
-
-  const w1 = new THREE.Mesh(new THREE.BoxGeometry(vw * 0.58, 0.8, 0.08), winMat);
-  w1.position.set(0.14, 0.7, -0.3 + vd / 2 + 0.04);
-  g.add(w1);
-
-  const w2 = new THREE.Mesh(new THREE.BoxGeometry(vw * 0.52, 0.68, 0.08), winMat);
-  w2.position.set(-0.06, 1.9, -0.58 + (vd * 0.72) / 2 + 0.04);
-  g.add(w2);
-
-  const slat = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.12, vd * 0.32), timberMat);
-  slat.position.set(vw * 0.42, 1.88, -0.2);
-  g.add(slat);
-  return g;
-}
-
 function buildCar(bodyColor: number): THREE.Group {
   const g = new THREE.Group();
   const body = new THREE.Mesh(
@@ -237,7 +202,6 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
       onSelectPlot,
       isFullscreen,
       isDark,
-      showVillas,
       onAzimuthChange,
     },
     ref
@@ -273,7 +237,6 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
       filteredPlotIds,
       selectedPlotId,
       statusMap,
-      showVillas,
     });
 
     useEffect(() => {
@@ -283,9 +246,8 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
         filteredPlotIds,
         selectedPlotId,
         statusMap,
-        showVillas,
       };
-    }, [onSelectPlot, onAzimuthChange, filteredPlotIds, selectedPlotId, statusMap, showVillas]);
+    }, [onSelectPlot, onAzimuthChange, filteredPlotIds, selectedPlotId, statusMap]);
 
     const hoverIdRef = useRef<string | null>(null);
     const animRef = useRef({
@@ -484,11 +446,14 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
         };
       };
 
+      let downPointers = 0;
       const onDown = (e: PointerEvent) => {
+        downPointers += 1;
         downX = e.clientX;
         downY = e.clientY;
       };
       const onMove = (e: PointerEvent) => {
+        if (e.pointerType === 'touch') return;
         const res = hitTest(e);
         if (res?.entry) {
           hoverIdRef.current = res.entry.plot.id;
@@ -506,13 +471,16 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
         }
       };
       const onUp = (e: PointerEvent) => {
-        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) return;
+        const wasSingle = downPointers === 1;
+        downPointers = Math.max(0, downPointers - 1);
+        if (!wasSingle || Math.hypot(e.clientX - downX, e.clientY - downY) > 10) return;
         const res = hitTest(e);
         if (res?.entry) {
           latestRef.current.onSelectPlot(res.entry.plot.id);
         }
       };
       const onLeave = () => {
+        downPointers = 0;
         hoverIdRef.current = null;
         setHoveredInfo(null);
       };
@@ -520,6 +488,7 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
       renderer.domElement.addEventListener('pointerdown', onDown);
       renderer.domElement.addEventListener('pointermove', onMove);
       renderer.domElement.addEventListener('pointerup', onUp);
+      renderer.domElement.addEventListener('pointercancel', onLeave);
       renderer.domElement.addEventListener('pointerleave', onLeave);
 
       const ro = new ResizeObserver(() => {
@@ -564,12 +533,10 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
 
         const activeId = latestRef.current.selectedPlotId;
         const hoverId = hoverIdRef.current;
-        const showV = latestRef.current.showVillas;
 
         for (const e of entriesRef.current) {
           const sel = e.plot.id === activeId;
           const hov = e.plot.id === hoverId;
-          const st = latestRef.current.statusMap[e.plot.id] ?? e.plot.defaultStatus;
           const targetY = e.baseY + (sel ? 0.22 : hov ? 0.1 : 0);
           e.slab.position.y += (targetY - e.slab.position.y) * 0.2;
           const topY = e.slab.position.y + 0.17;
@@ -580,11 +547,6 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
           if (sel) {
             e.beaconMat.opacity = 0.72 + Math.sin(elapsed * 4.0) * 0.22;
           }
-
-          const villaOn = showV && (st === 'sold' || st === 'booked' || sel);
-          e.villa.visible = villaOn || e.villa.scale.y > 0.05;
-          e.villa.scale.y += ((villaOn ? 1 : 0.001) - e.villa.scale.y) * 0.18;
-          e.villa.position.y = topY;
         }
 
         for (const car of carsRef.current) {
@@ -614,28 +576,27 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
         renderer.domElement.removeEventListener('pointerdown', onDown);
         renderer.domElement.removeEventListener('pointermove', onMove);
         renderer.domElement.removeEventListener('pointerup', onUp);
+        renderer.domElement.removeEventListener('pointercancel', onLeave);
         renderer.domElement.removeEventListener('pointerleave', onLeave);
         controls.dispose();
         renderer.dispose();
       };
     }, []);
 
-    // Scroll-friendly mobile & desktop inline gestures; full orbit/zoom in Fullscreen
+    // Enable smooth single-touch orbit & multi-touch pinch-zoom/pan on both mobile and desktop
     useEffect(() => {
       const ctl = controlsRef.current;
       const renderer = rendererRef.current;
       if (!ctl || !renderer) return;
-      if (isFullscreen) {
-        renderer.domElement.style.touchAction = 'none';
-        ctl.enableZoom = true;
-        ctl.enablePan = true;
-        ctl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-      } else {
-        renderer.domElement.style.touchAction = 'pan-y';
-        ctl.enableZoom = false;
-        ctl.enablePan = false;
-        ctl.touches = { ONE: null as unknown as THREE.TOUCH, TWO: THREE.TOUCH.DOLLY_ROTATE };
-      }
+      const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      renderer.domElement.style.touchAction = 'none';
+      ctl.enableRotate = true;
+      ctl.enablePan = true;
+      ctl.enableZoom = isFullscreen || isTouch;
+      ctl.touches = {
+        ONE: THREE.TOUCH.ROTATE,
+        TWO: THREE.TOUCH.DOLLY_PAN,
+      };
       ctl.update();
     }, [isFullscreen]);
 
@@ -699,8 +660,6 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
       const shrubMat = new THREE.MeshStandardMaterial({ color: themes.shrub, roughness: 0.9 });
       const poleMat = new THREE.MeshStandardMaterial({ color: 0x2d333b, roughness: 0.48, metalness: 0.6 });
       const villaWallMat = new THREE.MeshStandardMaterial({ color: 0xf7f4ef, roughness: 0.78 });
-      const villaTimberMat = new THREE.MeshStandardMaterial({ color: 0x9c6e49, roughness: 0.72 });
-      const villaSlabMat = new THREE.MeshStandardMaterial({ color: 0xdad5cc, roughness: 0.7 });
       const walkMat = new THREE.MeshStandardMaterial({ map: createLimestoneTexture(5, 2), roughness: 0.82 });
       const parkLawnMat = new THREE.MeshStandardMaterial({
         map: createTurfTexture('#57995b', 'rgba(255,255,255,0.05)', 'rgba(0,0,0,0.04)', 22),
@@ -711,7 +670,7 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
       const rPlain = new THREE.MeshStandardMaterial({ map: createRoadTexture('plain', 1), roughness: 0.86 });
 
       // 1. Seamless organic terrain seated well BELOW plinth (y = -0.95) -> ZERO z-fighting!
-      const terrainGeo = new THREE.PlaneGeometry(360, 360, 42, 42);
+      const terrainGeo = new THREE.PlaneGeometry(360, 360, 28, 28);
       terrainGeo.rotateX(-Math.PI / 2);
       const posAttr = terrainGeo.attributes.position;
       const cols: number[] = [];
@@ -1126,8 +1085,17 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
           polygonOffsetFactor: -4,
           polygonOffsetUnits: -4,
         });
+        const cardMaxW = plot.wM * 0.90;
+        const cardMaxH = plot.dM * 0.88;
+        const texAspect = 256 / 320;
+        let pW = Math.min(cardMaxW, 5.4);
+        let pH = pW / texAspect;
+        if (pH > Math.min(cardMaxH, 6.6)) {
+          pH = Math.min(cardMaxH, 6.6);
+          pW = pH * texAspect;
+        }
         const plaque = new THREE.Mesh(
-          new THREE.PlaneGeometry(Math.min(plot.wM * 0.92, 4.6), Math.min(plot.dM * 0.85, 5.8)),
+          new THREE.PlaneGeometry(pW, pH),
           plaqueMat
         );
         plaque.rotation.x = -Math.PI / 2;
@@ -1151,15 +1119,8 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
         beaconGroup.visible = plot.id === latestRef.current.selectedPlotId;
         world.add(beaconGroup);
 
-        const villa = buildVillaModel(plot.wM, plot.dM, villaWallMat, villaTimberMat, villaSlabMat, villaWinMat);
-        villa.position.set(plot.x, baseY + 0.17, plot.z);
-        villa.rotation.y = plot.z < 0 ? 0 : Math.PI;
-        villa.scale.y = 0.001;
-        villa.visible = false;
-        world.add(villa);
-
         entriesRef.current.push({
-          plot, slab, slabMat, coping, copingMat, plaque, plaqueMat, beaconGroup, beaconMat, villa, baseY,
+          plot, slab, slabMat, coping, copingMat, plaque, plaqueMat, beaconGroup, beaconMat, baseY,
         });
       }
 

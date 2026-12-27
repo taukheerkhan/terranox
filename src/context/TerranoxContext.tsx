@@ -218,6 +218,9 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!target) return;
     setActiveLayoutIdState(target.id);
     setSelectedPlotId(target.plots[0]?.id ?? null);
+    if (window.location.hash.startsWith('#/masterplan')) {
+      window.history.replaceState(null, '', `#/masterplan?layout=${target.id}`);
+    }
   }, []);
 
   const navigate = useCallback(

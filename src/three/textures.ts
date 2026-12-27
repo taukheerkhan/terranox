@@ -10,242 +10,272 @@ function rng(seed: number): () => number {
   };
 }
 
-/** Seamless fine mowed turf texture for plots and central lawns (zero harsh checkerboard tiling) */
+/** Module-level texture cache so switching layouts or navigating back to 3D Map is instant */
+const texCache = new Map<string, THREE.CanvasTexture>();
+
+function cachedTexture(key: string, builder: () => THREE.CanvasTexture): THREE.CanvasTexture {
+  const hit = texCache.get(key);
+  if (hit) return hit;
+  const tex = builder();
+  texCache.set(key, tex);
+  return tex;
+}
+
+/** Seamless fine mowed turf texture (cached, lightweight generation) */
 export function createTurfTexture(
   baseHex: string,
   stripeLight: string,
   stripeDark: string,
   seed = 11
 ): THREE.CanvasTexture {
-  const size = 256;
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d')!;
-  const rand = rng(seed);
+  return cachedTexture(`turf:${baseHex}:${stripeLight}:${stripeDark}:${seed}`, () => {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d')!;
+    const rand = rng(seed);
 
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, size, size);
 
-  // Ultra-subtle architectural lawn mowing bands
-  const bandCount = 8;
-  const bandH = size / bandCount;
-  for (let i = 0; i < bandCount; i++) {
-    ctx.fillStyle = i % 2 === 0 ? stripeLight : stripeDark;
-    ctx.fillRect(0, i * bandH, size, bandH);
-  }
+    const bandCount = 8;
+    const bandH = size / bandCount;
+    for (let i = 0; i < bandCount; i++) {
+      ctx.fillStyle = i % 2 === 0 ? stripeLight : stripeDark;
+      ctx.fillRect(0, i * bandH, size, bandH);
+    }
 
-  // Soft fine organic grain
-  for (let i = 0; i < 1800; i++) {
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(10,25,10,0.045)';
-    ctx.fillRect(rand() * size, rand() * size, 2, 2);
-  }
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(10,25,10,0.045)';
+      ctx.fillRect(rand() * size, rand() * size, 2, 2);
+    }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 1);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  });
 }
 
-/** Refined warm-slate urban avenue asphalt with delicate aggregate and crisp thin markings */
+/** Refined warm-slate urban avenue asphalt with slim lane dashes (cached) */
 export function createRoadTexture(
   orientation: 'horizontal' | 'vertical' | 'plain',
   repeatCount = 4
 ): THREE.CanvasTexture {
-  const size = 256;
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d')!;
-  const rand = rng(47);
+  return cachedTexture(`road:${orientation}:${repeatCount}`, () => {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d')!;
+    const rand = rng(47);
 
-  // Modern architectural charcoal-slate (not harsh black)
-  ctx.fillStyle = '#474d56';
-  ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#434952';
+    ctx.fillRect(0, 0, size, size);
 
-  // Fine mineral grain
-  for (let i = 0; i < 3200; i++) {
-    const v = 58 + Math.floor(rand() * 34);
-    ctx.fillStyle = `rgb(${v},${v + 4},${v + 9})`;
-    ctx.fillRect(rand() * size, rand() * size, 1.8, 1.8);
-  }
-
-  if (orientation !== 'plain') {
-    // Delicate edge shoulder lines
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.34)';
-    if (orientation === 'vertical') {
-      ctx.fillRect(10, 0, 2.5, size);
-      ctx.fillRect(size - 12.5, 0, 2.5, size);
-      // Slim refined dashes
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.fillRect(size / 2 - 2, 18, 4, 62);
-      ctx.fillRect(size / 2 - 2, 146, 4, 62);
-    } else {
-      ctx.fillRect(0, 10, size, 2.5);
-      ctx.fillRect(0, size - 12.5, size, 2.5);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.fillRect(18, size / 2 - 2, 62, 4);
-      ctx.fillRect(146, size / 2 - 2, 62, 4);
+    for (let i = 0; i < 550; i++) {
+      const v = 56 + Math.floor(rand() * 32);
+      ctx.fillStyle = `rgb(${v},${v + 4},${v + 9})`;
+      ctx.fillRect(rand() * size, rand() * size, 1.5, 1.5);
     }
-  }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(
-    orientation === 'horizontal' ? repeatCount : 1,
-    orientation === 'vertical' ? repeatCount : 1
-  );
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+    if (orientation !== 'plain') {
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.36)';
+      if (orientation === 'vertical') {
+        ctx.fillRect(5, 0, 1.8, size);
+        ctx.fillRect(size - 6.8, 0, 1.8, size);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.fillRect(size / 2 - 1.5, 10, 3, 34);
+        ctx.fillRect(size / 2 - 1.5, 74, 3, 34);
+      } else {
+        ctx.fillRect(0, 5, size, 1.8);
+        ctx.fillRect(0, size - 6.8, size, 1.8);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.fillRect(10, size / 2 - 1.5, 34, 3);
+        ctx.fillRect(74, size / 2 - 1.5, 34, 3);
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(
+      orientation === 'horizontal' ? repeatCount : 1,
+      orientation === 'vertical' ? repeatCount : 1
+    );
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  });
 }
 
-/** Warm cream travertine / limestone promenade paving texture */
+/** Warm cream travertine / limestone promenade paving texture (cached) */
 export function createLimestoneTexture(repeatX = 5, repeatY = 2): THREE.CanvasTexture {
-  const size = 256;
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d')!;
-  const rand = rng(91);
+  return cachedTexture(`limestone:${repeatX}:${repeatY}`, () => {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d')!;
+    const rand = rng(91);
 
-  ctx.fillStyle = '#e7e1d6';
-  ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#e7e1d6';
+    ctx.fillRect(0, 0, size, size);
 
-  const cols = 4;
-  const rows = 4;
-  const tw = size / cols;
-  const th = size / rows;
-  for (let r = 0; r < rows; r++) {
-    const off = r % 2 === 0 ? 0 : tw / 2;
-    for (let col = -1; col <= cols; col++) {
-      const s = 224 + Math.floor(rand() * 18);
-      ctx.fillStyle = `rgb(${s},${s - 5},${s - 13})`;
-      ctx.fillRect(col * tw + off + 1.5, r * th + 1.5, tw - 3, th - 3);
+    const cols = 4;
+    const rows = 4;
+    const tw = size / cols;
+    const th = size / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = r % 2 === 0 ? 0 : tw / 2;
+      for (let col = -1; col <= cols; col++) {
+        const s = 224 + Math.floor(rand() * 18);
+        ctx.fillStyle = `rgb(${s},${s - 5},${s - 13})`;
+        ctx.fillRect(col * tw + off + 1, r * th + 1, tw - 2, th - 2);
+      }
     }
-  }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(repeatX, repeatY);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  });
 }
 
-/** Sleek translucent architectural plot number plaque (zero ugly black sticker box!) */
+/**
+ * Ultra-crisp high-contrast plot number badge (14:1 contrast!)
+ * Crisp white rounded card + bold obsidian numerals so EVERY number is instantly readable
+ * from angled 3D, top-down, Day mode, Night mode, desktop, and 390px mobile screens.
+ */
 export function createPlotPlaqueTexture(plot: PlotData): THREE.CanvasTexture {
-  const w = 256;
-  const h = 384;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d')!;
-  ctx.clearRect(0, 0, w, h);
+  return cachedTexture(`plaque:${plot.id}:${plot.number}:${plot.widthFt}x${plot.depthFt}:${plot.facing}:${plot.isCorner ? 1 : 0}`, () => {
+    const w = 256;
+    const h = 320;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d')!;
+    ctx.clearRect(0, 0, w, h);
 
-  // Subtle translucent soft shadow halo behind crisp white typography
-  ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
-  ctx.shadowBlur = 14;
-  ctx.shadowOffsetY = 3;
+    // Subtle soft drop shadow behind crisp card
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.34)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
 
-  // Plot number
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 102px "DM Sans", Inter, system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(plot.number, w / 2, h / 2 - 22);
+    const cardX = 8;
+    const cardY = 14;
+    const cardW = w - 16;
+    const cardH = h - 28;
 
-  // Crisp dimensions subtitle
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-  ctx.font = '600 32px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText(`${plot.widthFt}×${plot.depthFt}`, w / 2, h / 2 + 44);
-  ctx.restore();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 36);
+    ctx.fill();
+    ctx.restore();
 
-  // Delicate pill tag for East / Corner facing orientation
-  const arrow: Record<Facing, string> = { North: '↑ N', South: '↓ S', East: '→ E', West: '← W' };
-  const pillLabel = plot.isCorner ? `${arrow[plot.facing]} · CORNER` : arrow[plot.facing];
-  ctx.font = '700 22px Inter, system-ui, sans-serif';
-  const tw = ctx.measureText(pillLabel).width + 28;
-  const px = (w - tw) / 2;
-  const py = h / 2 - 116;
+    // Crisp hairline dark border for maximum sharpness
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.2)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 36);
+    ctx.stroke();
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-  ctx.beginPath();
-  ctx.roundRect(px, py, tw, 36, 18);
-  ctx.fill();
+    // Top tiny facing badge inside card
+    const arrow: Record<Facing, string> = { North: '↑ N', South: '↓ S', East: '→ E', West: '← W' };
+    const topLabel = plot.isCorner ? `${arrow[plot.facing]} · C` : arrow[plot.facing];
+    ctx.fillStyle = plot.facing === 'East' ? '#d93829' : '#475569';
+    ctx.font = '800 34px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(topLabel, w / 2, 66);
 
-  ctx.fillStyle = '#1f2937';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(pillLabel, w / 2, py + 19);
+    // Huge bold plot number
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 134px "DM Sans", Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(plot.number, w / 2, 168);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+    // Crisp dimensions line
+    ctx.fillStyle = '#334155';
+    ctx.font = '800 36px "JetBrains Mono", ui-monospace, monospace';
+    ctx.fillText(`${plot.widthFt}×${plot.depthFt}`, w / 2, 256);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 8;
+    tex.generateMipmaps = false;
+    return tex;
+  });
 }
 
-/** Crisp architectural entrance signage board */
+/** Crisp architectural entrance signage board (cached) */
 export function createGateSignTexture(layoutName: string): THREE.CanvasTexture {
-  const w = 640;
-  const h = 112;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d')!;
+  return cachedTexture(`gate:${layoutName}`, () => {
+    const w = 512;
+    const h = 96;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d')!;
 
-  ctx.fillStyle = '#1f242c';
-  ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#1f242c';
+    ctx.fillRect(0, 0, w, h);
 
-  // Thin warm bronze accent line
-  ctx.fillStyle = '#d9a46c';
-  ctx.fillRect(48, h - 18, w - 96, 3);
+    ctx.fillStyle = '#d9a46c';
+    ctx.fillRect(38, h - 16, w - 76, 3);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '700 34px "DM Sans", Inter, system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(layoutName.toUpperCase(), w / 2, h / 2 - 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 28px "DM Sans", Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(layoutName.toUpperCase(), w / 2, h / 2 - 4);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  });
 }
 
-/** Subtle architectural sports court lines (badminton / pickleball) */
+/** Subtle architectural sports court lines (cached) */
 export function createCourtTexture(): THREE.CanvasTexture {
-  const w = 256;
-  const h = 160;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d')!;
+  return cachedTexture('sports-court', () => {
+    const w = 256;
+    const h = 160;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d')!;
 
-  ctx.fillStyle = '#3d736b';
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = 'rgba(255,255,255,0.82)';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(18, 18, w - 36, h - 36);
-  ctx.beginPath();
-  ctx.moveTo(w / 2, 18);
-  ctx.lineTo(w / 2, h - 18);
-  ctx.moveTo(18, h / 2);
-  ctx.lineTo(w - 18, h / 2);
-  ctx.moveTo(74, 18);
-  ctx.lineTo(74, h - 18);
-  ctx.moveTo(w - 74, 18);
-  ctx.lineTo(w - 74, h - 18);
-  ctx.stroke();
+    ctx.fillStyle = '#3d736b';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 18);
+    ctx.lineTo(w / 2, h - 18);
+    ctx.moveTo(18, h / 2);
+    ctx.lineTo(w - 18, h / 2);
+    ctx.moveTo(74, 18);
+    ctx.lineTo(74, h - 18);
+    ctx.moveTo(w - 74, 18);
+    ctx.lineTo(w - 74, h - 18);
+    ctx.stroke();
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  });
 }
 
 /** Gentle organic noise helper for seamless rolling Deccan hills terrain */
@@ -264,4 +294,15 @@ export function terrainHeight(x: number, z: number): number {
     Math.cos((x + z) * 0.048) * 2.2;
 
   return -0.36 + smooth * Math.max(0, hills + 4.5);
+}
+
+/** Warm up core procedural textures lazily in idle time so opening 3D Map feels instant */
+export function prewarmMapTextures(): void {
+  createTurfTexture('#639a5f', 'rgba(255,255,255,0.03)', 'rgba(0,0,0,0.03)', 7);
+  createTurfTexture('#57995b', 'rgba(255,255,255,0.05)', 'rgba(0,0,0,0.04)', 22);
+  createTurfTexture('#f2f4f2', 'rgba(255,255,255,0.2)', 'rgba(0,0,0,0.06)', 14);
+  createRoadTexture('horizontal', 5);
+  createRoadTexture('vertical', 4);
+  createRoadTexture('plain', 1);
+  createLimestoneTexture(5, 2);
 }
