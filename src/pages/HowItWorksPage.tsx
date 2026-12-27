@@ -32,7 +32,7 @@ export const HowItWorksPage: React.FC = () => {
           Built for builders & buyers alike.
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-[15.5px] leading-relaxed text-[var(--ink-secondary)]">
-          Like Swiggy & Zomato connect restaurants with hungry diners, Terranox connects sanctioned layout developers directly with ready families — transparently and spam-free.
+          Terranox connects sanctioned layout developers directly with ready families and NRI buyers — with verified documents, live 3D masterplans, and zero broker spam.
         </p>
 
         <div className="mt-7 inline-flex rounded-full border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-1">

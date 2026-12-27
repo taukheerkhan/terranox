@@ -34,7 +34,7 @@ const TerranoxShell: React.FC = () => {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--ink)]">
       <Header />
-      <div className="flex-1">
+      <div key={activePage} className="flex-1 animate-page-in">
         {activePage === 'home' && <HomePage />}
         {activePage === 'masterplan' && <MasterplanPage />}
         {activePage === 'papers' && <PapersPage />}

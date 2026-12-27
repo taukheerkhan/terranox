@@ -24,10 +24,12 @@ import { BidarMap } from '../components/BidarMap';
 import { useTerranox } from '../context/TerranoxContext';
 import { formatINR, formatLakhs } from '../utils/cost';
 
-type CategoryKey = 'all' | 'buda' | 'dtcp' | 'value' | 'lakefront' | 'heritage' | 'highway' | 'luxury';
+type CategoryKey = 'all' | 'saved' | 'buda' | 'dtcp' | 'value' | 'lakefront' | 'heritage' | 'highway' | 'luxury';
+type SortKey = 'featured' | 'price_asc' | 'price_desc' | 'plots_desc' | 'rating_desc';
 
 const CATEGORIES: Array<{ id: CategoryKey; label: string; icon: React.FC<{ className?: string }> }> = [
   { id: 'all', label: 'All layouts', icon: LayoutGrid },
+  { id: 'saved', label: 'Saved', icon: Heart },
   { id: 'buda', label: 'BUDA', icon: ShieldCheck },
   { id: 'dtcp', label: 'DTCP', icon: CheckCircle2 },
   { id: 'value', label: 'Under ₹1,200', icon: Tag },
@@ -52,12 +54,13 @@ export const HomePage: React.FC = () => {
   const [approvalFilter, setApprovalFilter] = useState<'All' | 'BUDA' | 'DTCP'>('All');
   const [maxRate, setMaxRate] = useState<number>(1600);
   const [category, setCategory] = useState<CategoryKey>('all');
+  const [sortBy, setSortBy] = useState<SortKey>('featured');
   const [showSplitMap, setShowSplitMap] = useState(false);
   const [mapSelectedId, setMapSelectedId] = useState<string | null>(layouts[0].id);
 
   const filteredLayouts = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return layouts.filter((l) => {
+    const list = layouts.filter((l) => {
       if (approvalFilter !== 'All' && l.approvalType !== approvalFilter) return false;
       if (l.ratePerSqFt > maxRate) return false;
       if (q) {
@@ -65,6 +68,7 @@ export const HomePage: React.FC = () => {
         if (!hay.includes(q)) return false;
       }
       switch (category) {
+        case 'saved': return savedLayoutIds.includes(l.id);
         case 'buda': return l.approvalType === 'BUDA';
         case 'dtcp': return l.approvalType === 'DTCP';
         case 'value': return l.ratePerSqFt < 1200;
@@ -75,17 +79,25 @@ export const HomePage: React.FC = () => {
         default: return true;
       }
     });
-  }, [layouts, query, approvalFilter, maxRate, category]);
+
+    const sorted = [...list];
+    if (sortBy === 'price_asc') sorted.sort((a, b) => a.ratePerSqFt - b.ratePerSqFt);
+    else if (sortBy === 'price_desc') sorted.sort((a, b) => b.ratePerSqFt - a.ratePerSqFt);
+    else if (sortBy === 'rating_desc') sorted.sort((a, b) => b.rating - a.rating);
+    else if (sortBy === 'plots_desc') sorted.sort((a, b) => b.plots.length - a.plots.length);
+    return sorted;
+  }, [layouts, query, approvalFilter, maxRate, category, sortBy, savedLayoutIds]);
 
   const totalPlots = layouts.reduce((acc, l) => acc + l.plots.length, 0);
   const totalAvailable = layouts.reduce((acc, l) => acc + getLayoutCounts(l.id).available, 0);
-  const hasFilters = query !== '' || approvalFilter !== 'All' || maxRate < 1600 || category !== 'all';
+  const hasFilters = query !== '' || approvalFilter !== 'All' || maxRate < 1600 || category !== 'all' || sortBy !== 'featured';
 
   const resetFilters = () => {
     setQuery('');
     setApprovalFilter('All');
     setMaxRate(1600);
     setCategory('all');
+    setSortBy('featured');
   };
 
   const scrollToListings = () => {
@@ -94,14 +106,13 @@ export const HomePage: React.FC = () => {
 
   return (
     <main>
-      {/* 1. FULL-BLEED ZILLOW / COMPASS / ZOMATO HERO */}
+      {/* Full-Bleed Editorial Marketplace Hero */}
       <section className="relative flex min-h-[470px] w-full items-center overflow-hidden bg-[#141414] sm:min-h-[530px]">
         <img
           src={heroAerial}
           alt="Aerial view of verified residential plotted community in Bidar plateau greenery"
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
-        {/* Crisp editorial dark scrim for effortless text contrast */}
         <div
           className="absolute inset-0"
           style={{
@@ -115,10 +126,10 @@ export const HomePage: React.FC = () => {
             Find verified land. Direct from trusted builders.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-[15.5px] font-medium leading-relaxed text-white/90 sm:text-[18px]">
-            We connect families directly with sanctioned layout developers — live 3D plans, clear legal checks, and zero broker spam.
+            A transparent marketplace connecting families directly with sanctioned layout developers — live 3D plans, clear legal checks, and zero broker spam.
           </p>
 
-          {/* Iconic Floating Pure-White Airbnb / Zillow Search Pill */}
+          {/* Floating Search Pill */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -192,20 +203,20 @@ export const HomePage: React.FC = () => {
             </div>
           </form>
 
-          {/* Subtle quick city chip */}
           <p className="mt-5 text-xs font-medium text-white/85">
             Live now in <strong className="font-bold text-white">Bidar, Karnataka</strong> · {totalAvailable} of {totalPlots} verified 3D plots available
           </p>
         </div>
       </section>
 
-      {/* 2. SOLID AIRBNB CATEGORY BAR + GRID/SPLIT MAP TOGGLE */}
+      {/* Solid Category Bar + Split Map Toggle */}
       <div className="sticky top-[72px] z-30 border-b border-[var(--border)] bg-[var(--bg)]">
         <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
           <div className="no-scrollbar flex items-center gap-7 overflow-x-auto py-3.5">
             {CATEGORIES.map((cat) => {
               const Icon = cat.icon;
               const active = category === cat.id;
+              const label = cat.id === 'saved' && savedLayoutIds.length > 0 ? `Saved (${savedLayoutIds.length})` : cat.label;
               return (
                 <button
                   key={cat.id}
@@ -217,7 +228,7 @@ export const HomePage: React.FC = () => {
                   }`}
                 >
                   <Icon className="h-5 w-5" />
-                  <span className="whitespace-nowrap">{cat.label}</span>
+                  <span className="whitespace-nowrap">{label}</span>
                   {active && (
                     <span className="absolute -bottom-[14px] left-0 right-0 h-[2px] bg-[var(--ink)]" />
                   )}
@@ -247,7 +258,7 @@ export const HomePage: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. PURE AIRBNB LISTINGS FEED (Full Grid OR Split Map with Price Pins!) */}
+      {/* Listings Feed (Grid or Split Map) */}
       <section id="marketplace-feed" className="mx-auto max-w-[1380px] scroll-mt-36 px-4 pt-8 pb-6 sm:px-6 lg:px-10">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -255,37 +266,56 @@ export const HomePage: React.FC = () => {
               Verified layouts in Bidar
             </h2>
             <p className="mt-0.5 text-sm text-[var(--ink-secondary)]">
-              {filteredLayouts.length} direct-from-builder layout{filteredLayouts.length === 1 ? '' : 's'} · Tap any card to inspect its live 3D plan
+              {filteredLayouts.length} direct-from-builder layout{filteredLayouts.length === 1 ? '' : 's'} · Distinct masterplans & plot counts
             </p>
           </div>
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+
+          <div className="flex items-center gap-2.5">
+            <select
+              id="sort-layouts"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortKey)}
+              aria-label="Sort layouts"
+              className="rounded-full border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] outline-none cursor-pointer"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Clear filters
-            </button>
-          )}
+              <option value="featured">Sort: Featured</option>
+              <option value="price_asc">Rate: Low to High</option>
+              <option value="price_desc">Rate: High to Low</option>
+              <option value="plots_desc">Most Plots</option>
+              <option value="rating_desc">Highest Rated</option>
+            </select>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Clear
+              </button>
+            )}
+          </div>
         </div>
 
         {filteredLayouts.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] px-6 py-16 text-center">
-            <h3 className="font-display text-xl font-bold text-[var(--ink)]">No layouts match your search</h3>
+            <h3 className="font-display text-xl font-bold text-[var(--ink)]">
+              {category === 'saved' ? 'No saved layouts yet' : 'No layouts match your search'}
+            </h3>
             <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
-              Clear your filters to browse all 4 verified plotted layouts in Bidar.
+              {category === 'saved'
+                ? 'Tap the heart icon on any layout card to save it here for quick comparison.'
+                : 'Clear your filters to browse all 4 verified plotted layouts in Bidar.'}
             </p>
             <button
               type="button"
               onClick={resetFilters}
               className="mt-5 rounded-full bg-[#1a1a1a] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 dark:bg-white dark:text-neutral-900 cursor-pointer"
             >
-              Reset search
+              Show all layouts
             </button>
           </div>
         ) : showSplitMap ? (
-          /* Signature Airbnb/Zillow Split Map View */
           <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
             <div className="grid gap-6 sm:grid-cols-2 lg:col-span-6">
               {filteredLayouts.map((layout) => {
@@ -311,7 +341,7 @@ export const HomePage: React.FC = () => {
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                       />
                       <span className="absolute top-3 left-3 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-neutral-900 shadow-sm">
-                        {layout.approvalType} · 7/7
+                        {layout.approvalType} · {layout.plots.length} plots
                       </span>
                       <button
                         type="button"
@@ -336,7 +366,7 @@ export const HomePage: React.FC = () => {
                         </span>
                       </div>
                       <p className="truncate text-[13px] text-[var(--ink-secondary)]">{layout.developerName}</p>
-                      <p className="text-[12.5px] text-[var(--ink-muted)]">{counts.available} plots live · {layout.area}</p>
+                      <p className="text-[12.5px] text-[var(--ink-muted)]">{counts.available} of {layout.plots.length} live · {layout.area}</p>
                       <p className="mt-1 text-[14px] text-[var(--ink)]">
                         <strong className="font-mono-tech font-bold">{formatINR(layout.ratePerSqFt)}</strong>
                         <span className="text-[var(--ink-secondary)]"> / sq.ft · from {fromLakhs}</span>
@@ -358,7 +388,6 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
         ) : (
-          /* Pure Borderless Airbnb Photo Card Grid (4-col wide / 2-col tablet / 1-col mobile) */
           <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
             {filteredLayouts.map((layout) => {
               const counts = getLayoutCounts(layout.id);
@@ -409,11 +438,10 @@ export const HomePage: React.FC = () => {
 
                     <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/62 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm tabular-nums">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#34d399]" />
-                      {counts.available} of 20 live
+                      {counts.available} of {layout.plots.length} live
                     </span>
                   </div>
 
-                  {/* Pure 4-line Airbnb listing typography */}
                   <div className="mt-3 flex flex-1 flex-col">
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="truncate font-display text-[15.5px] font-bold text-[var(--ink)]">
@@ -445,11 +473,11 @@ export const HomePage: React.FC = () => {
         )}
       </section>
 
-      {/* 4. CLEAN BORDERLESS EDITORIAL TRUST STRIP */}
+      {/* Clean Editorial Trust Metrics */}
       <section className="mx-auto max-w-[1380px] px-4 py-10 sm:px-6 lg:px-10">
         <div className="grid grid-cols-2 divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           {[
-            { num: '4', label: 'Verified layouts in Bidar' },
+            { num: '4', label: 'Unique builder layouts' },
             { num: String(totalPlots), label: 'Interactive 3D plots' },
             { num: '7-Pt', label: 'Legal document check' },
             { num: '75%', label: 'Max partner bank loan' },
@@ -466,7 +494,7 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 5. ZOMATO-STYLE TOP BUILDERS DIRECTORY */}
+      {/* Verified Builder Partners */}
       <section className="mx-auto max-w-[1380px] px-4 py-8 sm:px-6 lg:px-10">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -512,14 +540,14 @@ export const HomePage: React.FC = () => {
                   <BadgeCheck className="h-4 w-4 shrink-0 text-[#0f8a5f]" />
                 </div>
                 <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                  {layout.builderProjectsDelivered} layouts delivered · {layout.city}
+                  {layout.builderProjectsDelivered} layouts delivered · {layout.plots.length} plots live
                 </p>
                 <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs text-[var(--ink-secondary)]">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5" />
                     {layout.builderResponseTime}
                   </span>
-                  <span className="font-semibold text-[var(--ink)]">{avail} plots live</span>
+                  <span className="font-semibold text-[var(--ink)]">{avail} available</span>
                 </div>
               </button>
             );
@@ -527,7 +555,7 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 6. TWO-SIDED MEDIATOR CTA — "AIRBNB HOST / ZOMATO RESTAURANT PARTNER" STYLE */}
+      {/* Two-Sided Partner CTA */}
       <section className="mx-auto max-w-[1380px] px-4 py-10 sm:px-6 lg:px-10">
         <div className="grid overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--bg-subtle)] lg:grid-cols-12">
           <div className="flex flex-col justify-center p-8 sm:p-12 lg:col-span-6">
@@ -539,8 +567,8 @@ export const HomePage: React.FC = () => {
               List your sanctioned layout on Terranox.
             </h2>
             <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-              Just like restaurants grow on Swiggy and Zomato, verified developers reach high-intent
-              local, Bengaluru, Hyderabad, and NRI buyers with live 3D plans and timestamped gate visits.
+              Turn your approved layout blueprint into a live interactive 3D masterplan and connect
+              directly with local, Bengaluru, Hyderabad, and NRI buyers ready to book gate visits.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <button
@@ -558,7 +586,7 @@ export const HomePage: React.FC = () => {
                 className="inline-flex h-12 items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg)] px-6 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-muted)] cursor-pointer"
               >
                 <Box className="h-4 w-4" />
-                See live 3D demo
+                Explore live 3D
               </button>
             </div>
           </div>

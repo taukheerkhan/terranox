@@ -13,7 +13,7 @@ export interface PlotData {
   number: string; // '01'..'20'
   block: 'Block A' | 'Block B' | 'Block C' | 'Block D';
   quadrant: 0 | 1 | 2 | 3;
-  slotIndex: number; // 0..4 inside quadrant
+  slotIndex: number;
   widthFt: number;
   depthFt: number;
   areaSqFt: number;
@@ -70,6 +70,7 @@ export interface LayoutData {
   accentDarkHex: string;
   accentSoftBg: string;
   envPreset: 'solar' | 'heritage' | 'lakefront' | 'plateau';
+  planGeometry: 'grid' | 'courtyard' | 'lakefront' | 'boulevard';
   gpsCoords: { lat: number; lng: number };
   developerName: string;
   builderInitials: string;

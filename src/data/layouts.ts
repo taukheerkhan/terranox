@@ -5,102 +5,344 @@ import fortImg from '../assets/fort.jpg';
 import type { BankPartner, DocumentItem, Facing, LayoutData, PlotData, PlotStatus } from '../types';
 
 /**
- * Generates 20 mathematically non-overlapping plots arranged across 4 blocks (A, B, C, D)
- * framing the Central Landscaped Park + CA site inside a 79.2m x 61.2m compound enclosure.
- * Every plot has >= 0.65m separation from neighbors and >= 0.85m setback from road asphalt.
+ * 1) Surya Green Enclave — 24 Plots (Classic Twin-Avenue Grid: 4 blocks x 6 plots)
  */
-function buildLayoutPlots(
-  prefix: string,
-  widthPatternFt: number[],
-  depthPatternFt: number[],
-  statusList: PlotStatus[],
-  facingOverrides?: Partial<Record<number, Facing>>
-): PlotData[] {
+function buildGrid24Plots(): PlotData[] {
   const plots: PlotData[] = [];
-  const gap = 0.68;
-  const blockSpecs: Array<{
+  const gap = 0.58;
+  const blocks: Array<{
     quadrant: 0 | 1 | 2 | 3;
-    block: 'Block A' | 'Block B' | 'Block C' | 'Block D';
-    startX: number; // left-most edge of block
-    endX: number;   // right-most edge of block
+    block: PlotData['block'];
+    startX: number;
+    endX: number;
     centerZ: number;
-    defaultFacing: Facing;
+    facing: Facing;
     roadWidthFt: number;
   }> = [
-    { quadrant: 0, block: 'Block A', startX: -31.1, endX: -3.9, centerZ: -16.8, defaultFacing: 'North', roadWidthFt: 40 },
-    { quadrant: 1, block: 'Block B', startX: 3.9, endX: 31.1, centerZ: -16.8, defaultFacing: 'East', roadWidthFt: 40 },
-    { quadrant: 2, block: 'Block C', startX: -31.1, endX: -3.9, centerZ: 16.8, defaultFacing: 'South', roadWidthFt: 40 },
-    { quadrant: 3, block: 'Block D', startX: 3.9, endX: 31.1, centerZ: 16.8, defaultFacing: 'East', roadWidthFt: 60 },
+    { quadrant: 0, block: 'Block A', startX: -31.5, endX: -4.1, centerZ: -17.0, facing: 'North', roadWidthFt: 40 },
+    { quadrant: 1, block: 'Block B', startX: 4.1, endX: 31.5, centerZ: -17.0, facing: 'East', roadWidthFt: 40 },
+    { quadrant: 2, block: 'Block C', startX: -31.5, endX: -4.1, centerZ: 17.0, facing: 'South', roadWidthFt: 40 },
+    { quadrant: 3, block: 'Block D', startX: 4.1, endX: 31.5, centerZ: 17.0, facing: 'East', roadWidthFt: 60 },
+  ];
+  const widths = [40, 30, 30, 30, 30, 40];
+  const depths = [40, 40, 50, 40, 40, 45];
+  const statuses: PlotStatus[] = [
+    'available', 'available', 'booked', 'available', 'hold', 'sold',
+    'available', 'booked', 'available', 'available', 'sold', 'available',
+    'available', 'hold', 'available', 'sold', 'available', 'available',
+    'booked', 'available', 'available', 'sold', 'hold', 'available',
   ];
 
   let idx = 0;
-  for (const spec of blockSpecs) {
-    const usableWidth = spec.endX - spec.startX - gap * 4;
-    // Slight realistic emphasis on corner plots inside each row
-    const weights = [1.14, 0.94, 0.94, 0.94, 1.04];
-    const totalWeight = weights.reduce((a, b) => a + b, 0);
-    let cursorX = spec.startX;
-
-    for (let slot = 0; slot < 5; slot++) {
-      const wM = Number(((usableWidth * weights[slot]) / totalWeight).toFixed(2));
-      const dM = 9.7;
-      const x = Number((cursorX + wM / 2).toFixed(2));
-      cursorX += wM + gap;
-
-      const isCorner = slot === 0 || slot === 4;
-      const widthFt = widthPatternFt[idx % widthPatternFt.length];
-      const depthFt = depthPatternFt[idx % depthPatternFt.length];
-      const areaSqFt = widthFt * depthFt;
-
-      // Vastu-friendly realistic facing assignment (corner plots get prime East/North labels)
-      let facing: Facing = spec.defaultFacing;
-      if (facingOverrides && facingOverrides[idx + 1]) {
-        facing = facingOverrides[idx + 1]!;
-      } else if (slot === 4 && (spec.quadrant === 0 || spec.quadrant === 2)) {
-        facing = 'East';
-      } else if (slot === 0 && (spec.quadrant === 1 || spec.quadrant === 3)) {
-        facing = 'West';
-      } else if (spec.quadrant === 2 && slot === 2) {
-        facing = 'East';
-      } else if (spec.quadrant === 0 && slot === 2) {
-        facing = 'East';
-      } else if (spec.quadrant === 1 && slot === 1) {
-        facing = 'North';
-      } else if (spec.quadrant === 3 && slot === 3) {
-        facing = 'North';
-      }
-
-      const numStr = String(idx + 1).padStart(2, '0');
-      const roadWidthFt =
-        spec.quadrant >= 2 && isCorner ? 60 : spec.roadWidthFt;
-
+  for (const b of blocks) {
+    const wM = Number(((b.endX - b.startX - gap * 5) / 6).toFixed(2));
+    let cx = b.startX;
+    for (let s = 0; s < 6; s++) {
+      const isCorner = s === 0 || s === 5;
+      const facing: Facing =
+        s === 5 && (b.quadrant === 0 || b.quadrant === 2)
+          ? 'East'
+          : s === 2 && b.quadrant >= 2
+            ? 'East'
+            : b.facing;
+      const wFt = widths[s];
+      const dFt = depths[(s + b.quadrant) % depths.length];
       plots.push({
-        id: `${prefix}-${numStr}`,
-        number: numStr,
-        block: spec.block,
-        quadrant: spec.quadrant,
-        slotIndex: slot,
-        widthFt,
-        depthFt,
-        areaSqFt,
+        id: `sge-${String(idx + 1).padStart(2, '0')}`,
+        number: String(idx + 1).padStart(2, '0'),
+        block: b.block,
+        quadrant: b.quadrant,
+        slotIndex: s,
+        widthFt: wFt,
+        depthFt: dFt,
+        areaSqFt: wFt * dFt,
         facing,
-        roadWidthFt,
+        roadWidthFt: isCorner ? Math.max(40, b.roadWidthFt) : b.roadWidthFt,
         isCorner,
-        defaultStatus: statusList[idx] ?? 'available',
-        x,
-        z: spec.centerZ,
+        defaultStatus: statuses[idx],
+        x: Number((cx + wM / 2).toFixed(2)),
+        z: b.centerZ,
         wM,
-        dM,
+        dM: 9.2,
         highlightNote:
           isCorner && facing === 'East'
-            ? 'Prime East Corner facing double-wide road'
+            ? 'Prime East Corner on 60 ft avenue'
             : isCorner
-              ? 'Corner plot with dual road frontage'
+              ? 'Dual road frontage corner plot'
               : facing === 'East'
-                ? 'Vastu-compliant East entry plot'
+                ? 'Vastu-preferred East entry'
                 : undefined,
       });
+      cx += wM + gap;
+      idx++;
+    }
+  }
+  return plots;
+}
 
+/**
+ * 2) Basava Heritage Meadows — 18 Plots (Heritage Courtyard Garden:
+ *    8 North Crown plots + 5 West Wing plots + 5 East Wing plots framing a huge Domed Chhatri Garden)
+ */
+function buildCourtyard18Plots(): PlotData[] {
+  const plots: PlotData[] = [];
+  const statuses: PlotStatus[] = [
+    'sold', 'available', 'available', 'hold', 'available', 'booked', 'available', 'sold',
+    'available', 'booked', 'available', 'hold', 'available',
+    'available', 'sold', 'available', 'available', 'booked',
+  ];
+
+  // Block A: North Crown Row (8 plots across X in [-28.8, +28.8], Z = -16.8)
+  const northGap = 0.72;
+  const northW = Number(((57.6 - northGap * 7) / 8).toFixed(2));
+  let nx = -28.8;
+  for (let s = 0; s < 8; s++) {
+    const isCorner = s === 0 || s === 7;
+    const wFt = isCorner ? 40 : 30;
+    const dFt = s % 2 === 0 ? 45 : 40;
+    plots.push({
+      id: `bhm-${String(s + 1).padStart(2, '0')}`,
+      number: String(s + 1).padStart(2, '0'),
+      block: 'Block A',
+      quadrant: 0,
+      slotIndex: s,
+      widthFt: wFt,
+      depthFt: dFt,
+      areaSqFt: wFt * dFt,
+      facing: s === 7 ? 'East' : 'South',
+      roadWidthFt: 40,
+      isCorner,
+      defaultStatus: statuses[s],
+      x: Number((nx + northW / 2).toFixed(2)),
+      z: -16.8,
+      wM: northW,
+      dM: 9.2,
+      highlightNote: isCorner ? 'Crown corner overlooking heritage avenue' : 'Faces central chhatri garden',
+    });
+    nx += northW + northGap;
+  }
+
+  // Block B: West Courtyard Wing (5 plots stacked N->S at X = -23.6, facing East onto garden)
+  const wingGap = 0.75;
+  const wingD = Number(((22.0 - wingGap * 4) / 5).toFixed(2));
+  let wz = -1.8;
+  for (let s = 0; s < 5; s++) {
+    const isCorner = s === 0 || s === 4;
+    const wFt = 30;
+    const dFt = isCorner ? 50 : 40;
+    plots.push({
+      id: `bhm-${String(9 + s).padStart(2, '0')}`,
+      number: String(9 + s).padStart(2, '0'),
+      block: 'Block B',
+      quadrant: 1,
+      slotIndex: s,
+      widthFt: wFt,
+      depthFt: dFt,
+      areaSqFt: wFt * dFt,
+      facing: 'East',
+      roadWidthFt: 30,
+      isCorner,
+      defaultStatus: statuses[8 + s],
+      x: -23.6,
+      z: Number((wz + wingD / 2).toFixed(2)),
+      wM: 9.2,
+      dM: wingD,
+      highlightNote: 'Direct East-facing view into bougainvillea garden',
+    });
+    wz += wingD + wingGap;
+  }
+
+  // Block C: East Courtyard Wing (5 plots stacked N->S at X = +23.6, facing West onto garden)
+  let ez = -1.8;
+  for (let s = 0; s < 5; s++) {
+    const isCorner = s === 0 || s === 4;
+    const wFt = 30;
+    const dFt = isCorner ? 50 : 45;
+    plots.push({
+      id: `bhm-${String(14 + s).padStart(2, '0')}`,
+      number: String(14 + s).padStart(2, '0'),
+      block: 'Block C',
+      quadrant: 2,
+      slotIndex: s,
+      widthFt: wFt,
+      depthFt: dFt,
+      areaSqFt: wFt * dFt,
+      facing: s === 0 ? 'North' : 'West',
+      roadWidthFt: 30,
+      isCorner,
+      defaultStatus: statuses[13 + s],
+      x: 23.6,
+      z: Number((ez + wingD / 2).toFixed(2)),
+      wM: 9.2,
+      dM: wingD,
+      highlightNote: isCorner ? 'Peaceful corner garden plot' : 'Directly opposite central courtyard park',
+    });
+    ez += wingD + wingGap;
+  }
+
+  return plots;
+}
+
+/**
+ * 3) Karanja Lakefront Greens — 14 Plots (Low-Density Waterfront Terraced Estates:
+ *    4 West Estates + 4 Mid-West Estates + 6 Prime Direct Lake-View Estates facing East!)
+ */
+function buildLakefront14Plots(): PlotData[] {
+  const plots: PlotData[] = [];
+  const statuses: PlotStatus[] = [
+    'available', 'available', 'booked', 'available',
+    'available', 'hold', 'available', 'sold',
+    'available', 'available', 'booked', 'available', 'hold', 'available',
+  ];
+  const z4 = [-16.6, -7.2, 7.2, 16.6];
+
+  // Block A: West Estates (4 expansive plots)
+  z4.forEach((z, s) => {
+    const isCorner = s === 0 || s === 3;
+    plots.push({
+      id: `klg-${String(s + 1).padStart(2, '0')}`,
+      number: String(s + 1).padStart(2, '0'),
+      block: 'Block A',
+      quadrant: 0,
+      slotIndex: s,
+      widthFt: 40,
+      depthFt: isCorner ? 60 : 50,
+      areaSqFt: 40 * (isCorner ? 60 : 50),
+      facing: 'East',
+      roadWidthFt: 40,
+      isCorner,
+      defaultStatus: statuses[s],
+      x: -19.6,
+      z,
+      wM: 11.4,
+      dM: 8.2,
+      highlightNote: 'Generous low-density weekend villa plot',
+    });
+  });
+
+  // Block B: Mid-Lake Estates (4 wide plots)
+  z4.forEach((z, s) => {
+    const isCorner = s === 0 || s === 3;
+    plots.push({
+      id: `klg-${String(5 + s).padStart(2, '0')}`,
+      number: String(5 + s).padStart(2, '0'),
+      block: 'Block B',
+      quadrant: 1,
+      slotIndex: s,
+      widthFt: 40,
+      depthFt: isCorner ? 55 : 50,
+      areaSqFt: 40 * (isCorner ? 55 : 50),
+      facing: s === 0 ? 'North' : 'East',
+      roadWidthFt: 40,
+      isCorner,
+      defaultStatus: statuses[4 + s],
+      x: -0.4,
+      z,
+      wM: 11.2,
+      dM: 8.2,
+      highlightNote: 'Elevated view line toward Karanja Reservoir',
+    });
+  });
+
+  // Block C: Prime Waterfront Front-Row (6 direct lake-view plots along the East promenade)
+  const z6 = [-17.6, -10.55, -3.5, 3.5, 10.55, 17.6];
+  z6.forEach((z, s) => {
+    const isCorner = s === 0 || s === 5;
+    plots.push({
+      id: `klg-${String(9 + s).padStart(2, '0')}`,
+      number: String(9 + s).padStart(2, '0'),
+      block: 'Block C',
+      quadrant: 2,
+      slotIndex: s,
+      widthFt: 45,
+      depthFt: 50,
+      areaSqFt: 2250,
+      facing: 'East',
+      roadWidthFt: 40,
+      isCorner,
+      defaultStatus: statuses[8 + s],
+      x: 18.8,
+      z,
+      wM: 10.2,
+      dM: 5.9,
+      highlightNote: 'Front-row unbroken view of Karanja Reservoir & pier',
+    });
+  });
+
+  return plots;
+}
+
+/**
+ * 4) Bidar Fort View Estates — 16 Plots (Boutique Grand Axial Boulevard:
+ *    8 West Terraced Estates + 8 East Terraced Estates framing a wide central view corridor to Bidar Fort)
+ */
+function buildBoulevard16Plots(): PlotData[] {
+  const plots: PlotData[] = [];
+  const statuses: PlotStatus[] = [
+    'booked', 'available', 'available', 'sold',
+    'available', 'available', 'hold', 'available',
+    'available', 'sold', 'available', 'booked',
+    'available', 'available', 'hold', 'available',
+  ];
+  const zRows = [-16.6, -5.6, 5.6, 16.6];
+
+  // Block A: West Side (4 rows x 2 cols = 8 luxury plots)
+  let idx = 0;
+  for (let r = 0; r < 4; r++) {
+    for (const colX of [-27.8, -19.8]) {
+      const isCorner = r === 0 || r === 3;
+      const isInner = colX === -19.8;
+      plots.push({
+        id: `bfe-${String(idx + 1).padStart(2, '0')}`,
+        number: String(idx + 1).padStart(2, '0'),
+        block: 'Block A',
+        quadrant: 0,
+        slotIndex: idx,
+        widthFt: isInner ? 40 : 35,
+        depthFt: isCorner ? 55 : 50,
+        areaSqFt: (isInner ? 40 : 35) * (isCorner ? 55 : 50),
+        facing: isInner ? 'East' : 'North',
+        roadWidthFt: 60,
+        isCorner,
+        defaultStatus: statuses[idx],
+        x: colX,
+        z: zRows[r],
+        wM: 6.9,
+        dM: 8.6,
+        highlightNote: isInner
+          ? 'Faces grand palm boulevard & infinity reflection pool'
+          : 'Fort-axis plateau plot with wide 60 ft frontage',
+      });
+      idx++;
+    }
+  }
+
+  // Block B: East Side (4 rows x 2 cols = 8 luxury plots)
+  for (let r = 0; r < 4; r++) {
+    for (const colX of [19.8, 27.8]) {
+      const isCorner = r === 0 || r === 3;
+      const isInner = colX === 19.8;
+      plots.push({
+        id: `bfe-${String(idx + 1).padStart(2, '0')}`,
+        number: String(idx + 1).padStart(2, '0'),
+        block: 'Block B',
+        quadrant: 1,
+        slotIndex: idx - 8,
+        widthFt: isInner ? 45 : 40,
+        depthFt: isCorner ? 60 : 50,
+        areaSqFt: (isInner ? 45 : 40) * (isCorner ? 60 : 50),
+        facing: isInner ? 'North' : 'East',
+        roadWidthFt: 60,
+        isCorner,
+        defaultStatus: statuses[idx],
+        x: colX,
+        z: zRows[r],
+        wM: 6.9,
+        dM: 8.6,
+        highlightNote: isCorner
+          ? 'Signature corner estate overlooking historic Bidar Fort'
+          : 'Boulevard-facing luxury villa parcel',
+      });
       idx++;
     }
   }
@@ -259,7 +501,7 @@ export const LAYOUTS: LayoutData[] = [
     id: 'surya-green-enclave',
     code: 'SGE',
     name: 'Surya Green Enclave',
-    tagline: 'Sunlit wide-avenue plotted township with solar street lighting off Mailoor Ring Road.',
+    tagline: 'Sunlit twin-avenue township with 24 grid plots, solar street lighting, and glass clubhouse off Mailoor Ring Road.',
     area: 'Mailoor Ring Road',
     city: 'Bidar',
     state: 'Karnataka',
@@ -267,13 +509,14 @@ export const LAYOUTS: LayoutData[] = [
     approvalLabel: 'BUDA Approved',
     reraNumber: 'PRM/KA/RERA/1231/402/PR/240812/006912',
     ratePerSqFt: 1250,
-    totalAcres: '6.4 Acres',
+    totalAcres: '7.6 Acres',
     parkPercent: '14%',
     themeKey: 'emerald',
     accentHex: '#059669',
     accentDarkHex: '#34d399',
     accentSoftBg: 'rgba(5, 150, 105, 0.12)',
     envPreset: 'solar',
+    planGeometry: 'grid',
     gpsCoords: { lat: 17.9182, lng: 77.5419 },
     developerName: 'Deccan Horizon Spaces',
     builderInitials: 'DH',
@@ -288,7 +531,7 @@ export const LAYOUTS: LayoutData[] = [
     sanctionDate: '12 Aug 2024',
     roadWidths: '40 ft & 60 ft BT Roads',
     highlights: [
-      'Direct 60 ft approach off Mailoor Ring Road',
+      '24-plot twin-avenue grid directly off Mailoor Ring Road',
       'Underground storm-water drains & solar LED poles',
       '14% landscaped central park with walking loop',
       'Ready individual E-Khata (Form 9 & 11B)',
@@ -309,24 +552,13 @@ export const LAYOUTS: LayoutData[] = [
       'Mailoor, Bidar North',
       '12 Aug 2024'
     ),
-    plots: buildLayoutPlots(
-      'sge',
-      [40, 30, 30, 30, 40, 30, 30, 30, 30, 40, 40, 30, 30, 30, 40, 30, 30, 30, 30, 40],
-      [40, 40, 40, 40, 40, 50, 40, 40, 40, 50, 40, 40, 40, 40, 50, 40, 40, 40, 40, 50],
-      [
-        'available', 'available', 'booked', 'available', 'hold',
-        'sold', 'available', 'available', 'booked', 'available',
-        'available', 'hold', 'sold', 'available', 'available',
-        'booked', 'available', 'sold', 'available', 'available',
-      ],
-      { 5: 'East', 11: 'East', 15: 'East', 20: 'East' }
-    ),
+    plots: buildGrid24Plots(),
   },
   {
     id: 'basava-heritage-meadows',
     code: 'BHM',
     name: 'Basava Heritage Meadows',
-    tagline: 'Calm residential enclave blending heritage sandstone architecture with modern family infrastructure.',
+    tagline: '18-plot heritage courtyard enclave wrapping around a domed sandstone chhatri & bougainvillea garden.',
     area: 'Naubad–Gumpa Road',
     city: 'Bidar',
     state: 'Karnataka',
@@ -334,13 +566,14 @@ export const LAYOUTS: LayoutData[] = [
     approvalLabel: 'BUDA Approved',
     reraNumber: 'PRM/KA/RERA/1231/402/PR/241004/007188',
     ratePerSqFt: 1150,
-    totalAcres: '5.8 Acres',
-    parkPercent: '12%',
+    totalAcres: '5.9 Acres',
+    parkPercent: '18%',
     themeKey: 'royal',
     accentHex: '#2563eb',
     accentDarkHex: '#60a5fa',
     accentSoftBg: 'rgba(37, 99, 235, 0.12)',
     envPreset: 'heritage',
+    planGeometry: 'courtyard',
     gpsCoords: { lat: 17.9344, lng: 77.5082 },
     developerName: 'Kalyana Landmarks Pvt Ltd',
     builderInitials: 'KL',
@@ -355,8 +588,8 @@ export const LAYOUTS: LayoutData[] = [
     sanctionDate: '04 Oct 2024',
     roadWidths: '30 ft & 40 ft CC/BT Roads',
     highlights: [
-      '5 minutes from Naubad Industrial & Education belt',
-      'Elevated water tank with individual line provision',
+      'Unique U-shaped courtyard design with 18 quiet plots',
+      'Oversized central chhatri garden with bougainvillea beds',
       'Sandstone heritage entrance arch & CCTV gatehouse',
       'Pre-vetted for SBI & Canara Bank plot loans',
     ],
@@ -376,24 +609,13 @@ export const LAYOUTS: LayoutData[] = [
       'Naubad, Bidar',
       '04 Oct 2024'
     ),
-    plots: buildLayoutPlots(
-      'bhm',
-      [30, 30, 30, 30, 30, 40, 30, 30, 30, 40, 40, 30, 30, 30, 30, 30, 30, 30, 30, 40],
-      [50, 40, 40, 40, 50, 40, 40, 40, 40, 40, 40, 40, 40, 40, 50, 40, 40, 40, 40, 45],
-      [
-        'sold', 'available', 'available', 'hold', 'available',
-        'available', 'booked', 'available', 'sold', 'available',
-        'hold', 'available', 'available', 'available', 'booked',
-        'available', 'sold', 'available', 'hold', 'available',
-      ],
-      { 1: 'North', 6: 'East', 10: 'East', 14: 'East' }
-    ),
+    plots: buildCourtyard18Plots(),
   },
   {
     id: 'karanja-lakefront-greens',
     code: 'KLG',
     name: 'Karanja Lakefront Greens',
-    tagline: 'Lush low-density retreat framed by serene water views near the Karanja Reservoir corridor.',
+    tagline: 'Exclusive 14-estate waterfront community terraced eastward toward the calm Karanja Reservoir & boardwalk pier.',
     area: 'Near Karanja Reservoir',
     city: 'Bidar',
     state: 'Karnataka',
@@ -401,13 +623,14 @@ export const LAYOUTS: LayoutData[] = [
     approvalLabel: 'DTCP Approved',
     reraNumber: 'PRM/KA/RERA/1231/402/PR/250119/007420',
     ratePerSqFt: 1050,
-    totalAcres: '8.2 Acres',
-    parkPercent: '16%',
+    totalAcres: '8.8 Acres',
+    parkPercent: '20%',
     themeKey: 'forest',
     accentHex: '#15803d',
     accentDarkHex: '#4ade80',
     accentSoftBg: 'rgba(21, 128, 61, 0.12)',
     envPreset: 'lakefront',
+    planGeometry: 'lakefront',
     gpsCoords: { lat: 17.8796, lng: 77.4561 },
     developerName: 'Greenbelt Estates Karnataka',
     builderInitials: 'GE',
@@ -417,14 +640,14 @@ export const LAYOUTS: LayoutData[] = [
     reviewCount: 28,
     heroImage: karanjaImg,
     distanceHighlight: '1.4 km to Reservoir',
-    sizeRangeLabel: '1,200 – 2,400 sq.ft',
+    sizeRangeLabel: '2,000 – 2,400 sq.ft',
     categoryTags: ['lakefront', 'value'],
     sanctionDate: '19 Jan 2025',
-    roadWidths: '30 ft & 40 ft Avenue Roads',
+    roadWidths: '40 ft Waterfront Avenues',
     highlights: [
-      'Natural lakefront breeze & 16% tree-lined open park',
+      'Only 14 oversized low-density estate plots (2,000–2,400 sq.ft)',
+      'Unbroken eastern waterfront promenade & wooden pier deck',
       'Lowest entry price per sq.ft in verified Bidar inventory',
-      'Rainwater harvesting recharge pits on every corner',
       'Ideal for weekend homes & long-term land appreciation',
     ],
     landmarks: [
@@ -443,24 +666,13 @@ export const LAYOUTS: LayoutData[] = [
       'Halladkeri, Bidar',
       '19 Jan 2025'
     ),
-    plots: buildLayoutPlots(
-      'klg',
-      [40, 30, 30, 30, 40, 40, 30, 30, 30, 40, 40, 30, 30, 30, 40, 40, 30, 30, 30, 40],
-      [60, 40, 40, 40, 50, 50, 40, 40, 40, 50, 50, 40, 40, 40, 50, 50, 40, 40, 40, 60],
-      [
-        'available', 'available', 'available', 'booked', 'sold',
-        'available', 'hold', 'available', 'available', 'available',
-        'booked', 'available', 'available', 'hold', 'available',
-        'available', 'available', 'booked', 'sold', 'available',
-      ],
-      { 2: 'East', 7: 'North', 12: 'East', 16: 'East' }
-    ),
+    plots: buildLakefront14Plots(),
   },
   {
     id: 'bidar-fort-view-estates',
     code: 'BFE',
     name: 'Bidar Fort View Estates',
-    tagline: 'Signature plateau-crest plotted address overlooking historic Bidar Fort on the Udgir Highway.',
+    tagline: 'Boutique 16-estate axial boulevard oriented straight toward the historic sandstone Bidar Fort bastions.',
     area: 'Udgir Highway Corridor',
     city: 'Bidar',
     state: 'Karnataka',
@@ -468,13 +680,14 @@ export const LAYOUTS: LayoutData[] = [
     approvalLabel: 'BUDA Approved',
     reraNumber: 'PRM/KA/RERA/1231/402/PR/250311/007894',
     ratePerSqFt: 1450,
-    totalAcres: '5.1 Acres',
-    parkPercent: '15%',
+    totalAcres: '6.2 Acres',
+    parkPercent: '19%',
     themeKey: 'amethyst',
     accentHex: '#7c3aed',
     accentDarkHex: '#a78bfa',
     accentSoftBg: 'rgba(124, 58, 237, 0.12)',
     envPreset: 'plateau',
+    planGeometry: 'boulevard',
     gpsCoords: { lat: 17.9268, lng: 77.5295 },
     developerName: 'Plateau Reserve Developers',
     builderInitials: 'PR',
@@ -484,15 +697,15 @@ export const LAYOUTS: LayoutData[] = [
     reviewCount: 19,
     heroImage: fortImg,
     distanceHighlight: '2.1 km to Bidar Fort',
-    sizeRangeLabel: '1,200 – 2,400 sq.ft',
+    sizeRangeLabel: '1,750 – 2,700 sq.ft',
     categoryTags: ['heritage', 'luxury', 'highway'],
     sanctionDate: '11 Mar 2025',
-    roadWidths: '40 ft & 60 ft Designer Boulevards',
+    roadWidths: '60 ft Grand Axial Boulevards',
     highlights: [
-      'Elevated laterite plateau with panoramic Fort skyline view',
-      'Direct frontage along the Udgir–Bidar Highway corridor',
-      'Boutique gated community with underground cabling',
-      'Preferred choice of Bengaluru, Hyderabad & NRI families',
+      'Grand palm-lined vista corridor framing historic Bidar Fort',
+      'Limited 16 boutique estates on elevated laterite plateau',
+      'Glass clubhouse, reflecting pool & underground cabling',
+      'Preferred address for Bengaluru, Hyderabad & NRI buyers',
     ],
     landmarks: [
       { id: 'bfe-l1', name: 'Bidar Fort Main Gate', category: 'Heritage', distanceKm: '2.1 km', driveMin: 6 },
@@ -510,18 +723,7 @@ export const LAYOUTS: LayoutData[] = [
       'Janwada Road, Bidar',
       '11 Mar 2025'
     ),
-    plots: buildLayoutPlots(
-      'bfe',
-      [40, 30, 30, 40, 40, 40, 30, 30, 30, 40, 40, 30, 30, 30, 40, 40, 40, 30, 30, 40],
-      [50, 50, 40, 40, 60, 45, 45, 40, 40, 50, 50, 40, 40, 40, 50, 60, 40, 40, 40, 50],
-      [
-        'booked', 'available', 'sold', 'available', 'available',
-        'available', 'available', 'hold', 'booked', 'sold',
-        'available', 'sold', 'available', 'available', 'hold',
-        'available', 'booked', 'available', 'available', 'available',
-      ],
-      { 4: 'East', 5: 'East', 13: 'East', 19: 'North', 20: 'East' }
-    ),
+    plots: buildBoulevard16Plots(),
   },
 ];
 
@@ -584,28 +786,28 @@ export const STATUS_META: Record<
     label: 'Available',
     shortLabel: 'Avail',
     color: 'var(--status-available)',
-    hex: '#10b981',
+    hex: '#2ba876',
     softBg: 'var(--status-available-soft)',
   },
   hold: {
     label: 'Hold',
     shortLabel: 'Hold',
     color: 'var(--status-hold)',
-    hex: '#f59e0b',
+    hex: '#dca032',
     softBg: 'var(--status-hold-soft)',
   },
   booked: {
     label: 'Booked',
     shortLabel: 'Book',
     color: 'var(--status-booked)',
-    hex: '#3b82f6',
+    hex: '#3b78ce',
     softBg: 'var(--status-booked-soft)',
   },
   sold: {
     label: 'Sold',
     shortLabel: 'Sold',
     color: 'var(--status-sold)',
-    hex: '#ef4444',
+    hex: '#c9605d',
     softBg: 'var(--status-sold-soft)',
   },
 };
@@ -613,26 +815,26 @@ export const STATUS_META: Record<
 export const FAQS = [
   {
     q: 'How do mobile touch gestures work on the 3D Masterplan?',
-    a: 'In normal page view, a single-finger vertical swipe always scrolls the website smoothly — the 3D map will never trap your thumb. Tap the "Fullscreen 3D" button anytime to unlock full 1-finger orbiting, 2-finger pinch-zoom, and precision plot tapping without page scroll interference.',
+    a: 'In normal page view, a single-finger vertical swipe always scrolls the website smoothly — the 3D map will never trap your thumb. Tap the "Fullscreen" button anytime to unlock full 1-finger orbiting, 2-finger pinch-zoom, and precision plot tapping without page scroll interference.',
   },
   {
-    q: 'What makes a Terranox listing "verified", and do I still need a lawyer?',
-    a: 'Every layout completes our structured 7-point checklist covering BUDA/DTCP sanction, K-RERA registration, DC conversion order, RTC/Pahani, E-Khata (Form 9 & 11B), 30-year Encumbrance Certificate, and Survey Sketch. However, Terranox is a verification-transparency platform — we strongly recommend independent legal counsel review all original mother deeds before paying any booking token.',
+    q: 'Does every builder have a different layout and plot count?',
+    a: 'Yes. Each layout is modeled directly from its unique sanctioned plan — Surya Green Enclave has a 24-plot twin-avenue grid, Basava Heritage Meadows is an 18-plot courtyard garden enclave, Karanja Lakefront Greens offers 14 oversized waterfront estates, and Bidar Fort View Estates features 16 boutique boulevard plots.',
   },
   {
-    q: 'How does the anti-spam WhatsApp Site Visit Pass (BDR-XXXX) protect my phone number?',
-    a: 'Instead of broadcasting your mobile number across dozens of broker WhatsApp groups, Terranox issues a single timestamped Site Visit Pass (for example, BDR-4821) tied directly to the layout desk and plot you selected. You present the pass when visiting or scheduling a video tour, keeping follow-ups strictly scoped and traceable.',
+    q: 'What makes a Terranox listing verified, and do I still need a lawyer?',
+    a: 'Every layout completes our structured 7-point checklist covering BUDA/DTCP sanction, K-RERA registration, DC conversion order, RTC/Pahani, E-Khata (Form 9 & 11B), 30-year Encumbrance Certificate, and Survey Sketch. However, independent legal counsel should always review original mother deeds before paying any booking token.',
+  },
+  {
+    q: 'How does the anti-spam Site Visit Pass (BDR-XXXX) protect my phone number?',
+    a: 'Instead of broadcasting your mobile number across broker groups, Terranox issues a single timestamped Site Visit Pass (for example, BDR-4821) tied directly to the builder desk and plot you selected. You present the pass when visiting or scheduling a live video tour.',
   },
   {
     q: 'Are bank loans available for these plotted layouts?',
-    a: 'Yes. BUDA and DTCP approved residential plots with clear E-Khata are eligible for 70%–75% loan-to-value financing through partner banks including SBI, HDFC Bank, Canara Bank, and ICICI Bank, subject to individual income verification and the bank’s independent legal panel valuation.',
+    a: 'Yes. BUDA and DTCP approved residential plots with clear E-Khata are eligible for 70%–75% loan-to-value financing through partner banks including SBI, HDFC Bank, Canara Bank, and ICICI Bank, subject to individual credit verification and the bank’s legal panel valuation.',
   },
   {
-    q: 'Can NRI or outstation buyers in Bengaluru, Hyderabad, or Pune inspect plots remotely?',
-    a: 'Yes. Open any layout’s interactive 3D masterplan, check plot dimensions, road widths, and Vastu sun-path angles from morning to evening, shortlist up to 3 plots to compare all-in costs, and book a live WhatsApp video walkthrough using the Site Visit Pass modal. The on-ground coordinator will walk the exact RCC boundary stones live.',
-  },
-  {
-    q: 'How are the plots built into 3D without drone footage?',
-    a: 'Every Terranox 3D masterplan is procedurally modeled directly from the sanctioned town-planning dimensions, road widths, park setbacks, and compass bearings — eliminating costly drone re-shoots while keeping plot availability, colors, and dimensions synchronized with live inventory.',
+    q: 'Can NRI or outstation buyers inspect plots remotely?',
+    a: 'Yes. Open any layout’s interactive 3D masterplan, switch between Day and Night lighting, shortlist up to 3 plots to compare all-in costs, and book a live WhatsApp video walkthrough using the Site Visit Pass modal.',
   },
 ];

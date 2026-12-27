@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    /* World-class Airbnb / Zomato / Compass light canvas */
+    /* Crisp editorial light canvas */
     --bg: #ffffff;
     --bg-subtle: #f7f7f5;
     --bg-elevated: #ffffff;
@@ -15,7 +15,7 @@
     --border: #ebebeb;
     --border-strong: #d4d4d4;
 
-    /* Iconic warm marketplace coral-terracotta accent (Airbnb/Zomato warmth) */
+    /* Warm marketplace coral-terracotta accent */
     --brand: #d93829;
     --brand-hover: #be2b1e;
     --brand-soft: #fdf0ee;
@@ -184,8 +184,17 @@ input[type="range"].mp-slider::-moz-range-thumb {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@keyframes pageFade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .animate-modal-rise {
   animation: modalRise 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-page-in {
+  animation: pageFade 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .no-scrollbar::-webkit-scrollbar {

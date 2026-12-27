@@ -22,11 +22,10 @@ import {
   Plus,
   RotateCcw,
   Route,
+  Share2,
   ShoppingBag,
   Star,
   Sun,
-  Sunrise,
-  Sunset,
   TrainFront,
   X,
 } from 'lucide-react';
@@ -37,16 +36,6 @@ import type { LandmarkItem, PlotStatus } from '../types';
 import { calculatePlotCost, formatINR, formatLakhs } from '../utils/cost';
 
 type PlotFilter = 'all' | 'available' | 'hold' | 'booked' | 'sold' | 'east' | 'corner';
-
-const FILTERS: Array<{ id: PlotFilter; label: string }> = [
-  { id: 'all', label: 'All (20)' },
-  { id: 'available', label: 'Available' },
-  { id: 'hold', label: 'Hold' },
-  { id: 'booked', label: 'Booked' },
-  { id: 'sold', label: 'Sold' },
-  { id: 'east', label: 'East Facing' },
-  { id: 'corner', label: 'Corner' },
-];
 
 function landmarkIcon(cat: LandmarkItem['category']) {
   switch (cat) {
@@ -59,16 +48,10 @@ function landmarkIcon(cat: LandmarkItem['category']) {
   }
 }
 
-function sunLabel(sunTime: number) {
-  if (sunTime < 28) return { label: 'Morning', time: '7:30 AM', Icon: Sunrise };
-  if (sunTime < 60) return { label: 'Midday', time: '12:30 PM', Icon: Sun };
-  if (sunTime < 82) return { label: 'Golden Hour', time: '5:15 PM', Icon: Sunset };
-  return { label: 'Evening', time: '6:50 PM', Icon: Moon };
-}
-
 export const MasterplanPage: React.FC = () => {
   const {
     theme,
+    toggleTheme,
     layouts,
     activeLayout,
     setActiveLayoutId,
@@ -82,12 +65,12 @@ export const MasterplanPage: React.FC = () => {
     openVisitPass,
     navigate,
     getLayoutCounts,
+    showToast,
   } = useTerranox();
 
   const sceneRef = useRef<MasterplanSceneHandle | null>(null);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
   const [filter, setFilter] = useState<PlotFilter>('all');
-  const [sunTime, setSunTime] = useState(38);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showDemoFlip, setShowDemoFlip] = useState(false);
   const [showVillas, setShowVillas] = useState(true);
@@ -108,6 +91,7 @@ export const MasterplanPage: React.FC = () => {
     };
   }, [isFullscreen]);
 
+  const totalPlots = activeLayout.plots.length;
   const counts = getLayoutCounts(activeLayout.id);
   const filteredPlots = useMemo(() => {
     return activeLayout.plots.filter((p) => {
@@ -132,8 +116,22 @@ export const MasterplanPage: React.FC = () => {
     [activePlot, activeLayout.ratePerSqFt]
   );
   const saved = isShortlisted(activeLayout.id, activePlot.id);
-  const sunMeta = sunLabel(sunTime);
-  const SunIcon = sunMeta.Icon;
+
+  const filterPills: Array<{ id: PlotFilter; label: string }> = [
+    { id: 'all', label: `All (${totalPlots})` },
+    { id: 'available', label: `Available (${counts.available})` },
+    { id: 'hold', label: `Hold (${counts.hold})` },
+    { id: 'booked', label: `Booked (${counts.booked})` },
+    { id: 'sold', label: `Sold (${counts.sold})` },
+    { id: 'east', label: 'East Facing' },
+    { id: 'corner', label: 'Corner' },
+  ];
+
+  const shareLayout = () => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}#/masterplan?layout=${activeLayout.id}`;
+    navigator.clipboard?.writeText(shareUrl).catch(() => undefined);
+    showToast(`Copied link to ${activeLayout.name}`, 'success');
+  };
 
   const waUrl = `https://wa.me/919000000000?text=${encodeURIComponent(
     `Hi Terranox, I'm interested in *${activeLayout.name}* (${activeLayout.area}, Bidar) — Plot #${activePlot.number} (${activePlot.widthFt}×${activePlot.depthFt} ft, ${activePlot.facing}, All-in Est. ${formatINR(cost.totalEstimate)}). Please share Visit Pass details.`
@@ -142,17 +140,28 @@ export const MasterplanPage: React.FC = () => {
 
   return (
     <main className="mx-auto max-w-[1380px] px-4 pt-6 pb-12 sm:px-6 lg:px-10">
-      {/* Airbnb Listing Header */}
+      {/* Listing Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <button
-            type="button"
-            onClick={() => navigate('home')}
-            className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            All Bidar layouts
-          </button>
+          <div className="mb-2 flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              All Bidar layouts
+            </button>
+            <button
+              id="btn-share-layout"
+              type="button"
+              onClick={shareLayout}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              Share
+            </button>
+          </div>
           <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-[var(--ink)] sm:text-[2rem]">
             {activeLayout.name}
           </h1>
@@ -172,12 +181,12 @@ export const MasterplanPage: React.FC = () => {
             <span>·</span>
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5" />
-              {activeLayout.area}, Bidar
+              {activeLayout.area} · {totalPlots} plots
             </span>
           </div>
         </div>
 
-        {/* Clean Layout Switcher Pills */}
+        {/* Layout Switcher Pills showing each builder's unique plot count */}
         <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
           {layouts.map((l) => {
             const active = l.id === activeLayout.id;
@@ -195,7 +204,7 @@ export const MasterplanPage: React.FC = () => {
                     : 'border-[var(--border-strong)] bg-[var(--bg)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
                 }`}
               >
-                {l.name.split(' ')[0]} {l.code === 'BFE' ? 'Fort' : ''}
+                {l.name.split(' ')[0]} {l.code === 'BFE' ? 'Fort' : ''} ({l.plots.length})
               </button>
             );
           })}
@@ -205,14 +214,8 @@ export const MasterplanPage: React.FC = () => {
       {/* Filter Strip + 3D / List Toggle */}
       <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
-          {FILTERS.map((opt) => {
+          {filterPills.map((opt) => {
             const active = filter === opt.id;
-            const suffix =
-              opt.id === 'available' ? ` (${counts.available})`
-              : opt.id === 'hold' ? ` (${counts.hold})`
-              : opt.id === 'booked' ? ` (${counts.booked})`
-              : opt.id === 'sold' ? ` (${counts.sold})`
-              : '';
             return (
               <button
                 key={opt.id}
@@ -225,7 +228,7 @@ export const MasterplanPage: React.FC = () => {
                     : 'border-[var(--border-strong)] bg-[var(--bg)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
                 }`}
               >
-                {opt.label}{suffix}
+                {opt.label}
               </button>
             );
           })}
@@ -261,7 +264,7 @@ export const MasterplanPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Split: 3D Explorer (8 cols) + Airbnb Sticky Booking/Inspector Card (4 cols) */}
+      {/* Main Split: 3D Explorer (8 cols) + Sticky Plot Booking Card (4 cols) */}
       <div className="mt-5 grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="min-w-0 lg:col-span-8">
           {viewMode === 'map' ? (
@@ -272,7 +275,7 @@ export const MasterplanPage: React.FC = () => {
                   : 'flex flex-col overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--bg-elevated)] mp-shadow-card'
               }
             >
-              {/* Crisp Single-Row 3D Toolbar */}
+              {/* Crisp Single-Row 3D Toolbar (includes single global Day/Night toggle in fullscreen!) */}
               <div className="flex items-center justify-between gap-1.5 border-b border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 sm:px-4 sm:py-2.5">
                 <div className="flex items-center gap-1 sm:gap-1.5">
                   <button type="button" onClick={() => sceneRef.current?.set3DView()} className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-1.5 text-[11px] font-bold text-[var(--ink)] cursor-pointer sm:px-2.5 sm:text-[11.5px]">3D</button>
@@ -300,26 +303,40 @@ export const MasterplanPage: React.FC = () => {
                   </button>
                 </div>
 
-                <button
-                  id="btn-fullscreen-3d"
-                  type="button"
-                  onClick={() => setIsFullscreen((f) => !f)}
-                  className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[var(--ink)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--bg)] transition hover:opacity-90 cursor-pointer sm:gap-1.5 sm:px-3 sm:text-[11.5px]"
-                >
-                  {isFullscreen ? (
-                    <>
-                      <Minimize2 className="h-3.5 w-3.5" />
-                      <span>Exit</span>
-                      <span className="hidden sm:inline"> Fullscreen</span>
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 className="h-3.5 w-3.5" />
-                      <span>Fullscreen</span>
-                      <span className="hidden sm:inline"> 3D</span>
-                    </>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {isFullscreen && (
+                    <button
+                      type="button"
+                      onClick={toggleTheme}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ink)] cursor-pointer"
+                      aria-label={`Switch to ${theme === 'light' ? 'Night' : 'Day'} mode`}
+                    >
+                      {theme === 'light' ? <Sun className="h-3.5 w-3.5 text-amber-500" /> : <Moon className="h-3.5 w-3.5 text-indigo-300" />}
+                      <span>{theme === 'light' ? 'Day' : 'Night'}</span>
+                    </button>
                   )}
-                </button>
+
+                  <button
+                    id="btn-fullscreen-3d"
+                    type="button"
+                    onClick={() => setIsFullscreen((f) => !f)}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[var(--ink)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--bg)] transition hover:opacity-90 cursor-pointer sm:gap-1.5 sm:px-3 sm:text-[11.5px]"
+                  >
+                    {isFullscreen ? (
+                      <>
+                        <Minimize2 className="h-3.5 w-3.5" />
+                        <span>Exit</span>
+                        <span className="hidden sm:inline"> Fullscreen</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="h-3.5 w-3.5" />
+                        <span>Fullscreen</span>
+                        <span className="hidden sm:inline"> 3D</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               {/* Three.js Canvas */}
@@ -331,14 +348,13 @@ export const MasterplanPage: React.FC = () => {
                   filteredPlotIds={filteredIds}
                   selectedPlotId={activePlot.id}
                   onSelectPlot={(id) => setSelectedPlotId(id)}
-                  sunTime={sunTime}
                   isFullscreen={isFullscreen}
                   isDark={theme === 'dark'}
                   showVillas={showVillas}
                   onAzimuthChange={setCompassDeg}
                 />
 
-                {/* Top-left refined status legend */}
+                {/* Top-left legend */}
                 <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)]/95 px-3 py-1.5 text-[10.5px] font-semibold text-[var(--ink)] shadow-sm sm:text-[11px]">
                   {([
                     ['available', '#2ba876'],
@@ -353,10 +369,10 @@ export const MasterplanPage: React.FC = () => {
                   ))}
                 </div>
 
-                {/* Top-right live rotating Vastu Compass Rose */}
+                {/* Top-right rotating Vastu Compass */}
                 <div
                   className="pointer-events-none absolute top-3 right-3 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/95 shadow-sm"
-                  aria-label="Vastu compass showing North direction"
+                  aria-label="Compass showing North"
                 >
                   <div
                     className="relative flex h-8 w-8 items-center justify-center transition-transform duration-100"
@@ -374,10 +390,10 @@ export const MasterplanPage: React.FC = () => {
                       Swipe to scroll · Fullscreen to orbit
                     </span>
                     <span className="hidden rounded-full bg-[var(--bg)]/95 px-3 py-1 text-[11px] font-semibold text-[var(--ink)] shadow-sm sm:inline-flex">
-                      Drag to orbit · Scroll to zoom inside Fullscreen · Click any plot
+                      Drag to orbit · Tap Fullscreen for zoom · Click any plot
                     </span>
                     <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--bg)]/95 px-2.5 py-1 font-mono-tech text-[10.5px] font-bold text-[var(--ink)] shadow-sm">
-                      {filteredPlots.length}/20
+                      {filteredPlots.length}/{totalPlots}
                     </span>
                   </div>
                 )}
@@ -399,24 +415,10 @@ export const MasterplanPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Sunlight & Vastu Slider */}
-              <div className="flex flex-col gap-2 border-t border-[var(--border)] bg-[var(--bg)] px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
-                <div className="flex shrink-0 items-center gap-2 text-xs font-bold text-[var(--ink)]">
-                  <SunIcon className="h-4 w-4 text-[var(--brand)]" />
-                  <span>Sunlight & Vastu:</span>
-                  <span className="font-mono-tech font-semibold text-[var(--ink-secondary)]">{sunMeta.label} · {sunMeta.time}</span>
-                </div>
-                <div className="flex flex-1 items-center gap-3">
-                  <span className="text-[11px] font-medium text-[var(--ink-muted)]">Morning</span>
-                  <input type="range" min={0} max={100} value={sunTime} onChange={(e) => setSunTime(Number(e.target.value))} className="mp-slider flex-1" aria-label="Sunlight time slider" />
-                  <span className="text-[11px] font-medium text-[var(--ink-muted)]">Evening</span>
-                </div>
-              </div>
-
-              {/* Quick Plot Jump Strip (ultra-convenient on mobile & desktop!) */}
+              {/* Quick Plot Jump Strip (adapts to each layout's unique plot count!) */}
               <div className="flex items-center gap-1.5 overflow-x-auto border-t border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5 no-scrollbar">
                 <span className="shrink-0 pr-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-                  Plots:
+                  Plots ({totalPlots}):
                 </span>
                 {activeLayout.plots.map((p) => {
                   const st = statusMap[p.id] ?? p.defaultStatus;
@@ -453,7 +455,7 @@ export const MasterplanPage: React.FC = () => {
               <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
                 <div>
                   <h2 className="font-display text-base font-bold text-[var(--ink)]">Live Plot Inventory</h2>
-                  <p className="text-xs text-[var(--ink-muted)]">{filteredPlots.length} of 20 sanctioned plots</p>
+                  <p className="text-xs text-[var(--ink-muted)]">{filteredPlots.length} of {totalPlots} sanctioned plots</p>
                 </div>
               </div>
               <div className="overflow-x-auto">
@@ -518,7 +520,7 @@ export const MasterplanPage: React.FC = () => {
             </div>
           )}
 
-          {/* Nearby Landmarks directly below 3D plan */}
+          {/* Nearby Landmarks */}
           <section className="mt-8">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">Nearby landmarks</h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
@@ -536,7 +538,7 @@ export const MasterplanPage: React.FC = () => {
           </section>
         </div>
 
-        {/* RIGHT (4 cols): Airbnb-style Sticky Plot Booking & All-In Cost Card */}
+        {/* Sticky Right Plot Booking & Cost Card */}
         <aside className="rounded-[22px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-6 mp-shadow-float lg:col-span-4 lg:sticky lg:top-[96px]">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -563,12 +565,9 @@ export const MasterplanPage: React.FC = () => {
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS_META[activeStatus].hex }} />
               {STATUS_META[activeStatus].label}
             </span>
-            <span className="text-xs text-[var(--ink-muted)]">
-              {formatINR(cost.baseRate)} / sq.ft
-            </span>
+            <span className="text-xs text-[var(--ink-muted)]">{formatINR(cost.baseRate)} / sq.ft</span>
           </div>
 
-          {/* Airbnb-style unified specs grid */}
           <div className="mt-4 grid grid-cols-2 overflow-hidden rounded-xl border border-[var(--border-strong)] text-sm">
             <div className="border-r border-b border-[var(--border-strong)] p-3">
               <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Dimensions</div>
@@ -591,7 +590,6 @@ export const MasterplanPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Primary Terracotta CTA */}
           <button
             id="inspector-book-visit"
             type="button"
@@ -605,7 +603,6 @@ export const MasterplanPage: React.FC = () => {
             No broker spam · Direct builder pass
           </p>
 
-          {/* Secondary actions */}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <a href={waUrl} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-subtle)]">
               <MessageCircle className="h-3.5 w-3.5 text-[#16a34a]" />
@@ -618,7 +615,6 @@ export const MasterplanPage: React.FC = () => {
             </a>
           </div>
 
-          {/* Transparent Cost Breakdown */}
           <dl className="mt-5 space-y-2.5 border-t border-[var(--border)] pt-4 text-[13.5px]">
             <div className="flex justify-between">
               <dt className="text-[var(--ink-secondary)] underline decoration-dotted underline-offset-4">
@@ -648,7 +644,6 @@ export const MasterplanPage: React.FC = () => {
             Inspect 7-point legal checklist
           </button>
 
-          {/* Subtle collapsed developer demo toggle so buyer UI stays pure */}
           <div className="mt-4 border-t border-[var(--border)] pt-3">
             <button
               id="toggle-demo-controls"
@@ -680,7 +675,7 @@ export const MasterplanPage: React.FC = () => {
                   ))}
                 </div>
                 <button type="button" onClick={resetDemoStatuses} className="w-full text-center text-[10.5px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer">
-                  Reset all 80 plots
+                  Reset all 72 plots
                 </button>
               </div>
             )}

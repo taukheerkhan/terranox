@@ -55,13 +55,18 @@ const PAGE_HASH_MAP: Record<PageId, string> = {
   how: '#/how',
 };
 
-function parseHashToPage(): PageId {
-  const hash = (window.location.hash || '').replace(/^#\/?/, '').split('?')[0].toLowerCase();
-  if (hash === 'masterplan' || hash === '3d') return 'masterplan';
-  if (hash === 'papers' || hash === 'documents') return 'papers';
-  if (hash === 'loans' || hash === 'emi') return 'loans';
-  if (hash === 'how' || hash === 'faq') return 'how';
-  return 'home';
+function parseHashState(): { page: PageId; layoutId?: string } {
+  const raw = (window.location.hash || '').replace(/^#\/?/, '');
+  const [pathPart, queryPart] = raw.split('?');
+  const path = (pathPart || '').toLowerCase();
+  const params = new URLSearchParams(queryPart || '');
+  const layoutId = params.get('layout') || undefined;
+  let page: PageId = 'home';
+  if (path === 'masterplan' || path === '3d') page = 'masterplan';
+  else if (path === 'papers' || path === 'documents') page = 'papers';
+  else if (path === 'loans' || path === 'emi') page = 'loans';
+  else if (path === 'how' || path === 'faq' || path === 'builders') page = 'how';
+  return { page, layoutId };
 }
 
 function buildDefaultStatusMap(): Record<string, PlotStatus> {
@@ -77,6 +82,8 @@ function buildDefaultStatusMap(): Record<string, PlotStatus> {
 const TerranoxContext = createContext<TerranoxContextValue | null>(null);
 
 export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initialHash = useMemo(() => parseHashState(), []);
+
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_THEME);
@@ -87,9 +94,17 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return 'light';
   });
 
-  const [activePage, setActivePage] = useState<PageId>(() => parseHashToPage());
-  const [activeLayoutId, setActiveLayoutIdState] = useState<string>(LAYOUTS[0].id);
-  const [selectedPlotId, setSelectedPlotId] = useState<string | null>(LAYOUTS[0].plots[0].id);
+  const [activePage, setActivePage] = useState<PageId>(initialHash.page);
+  const [activeLayoutId, setActiveLayoutIdState] = useState<string>(() => {
+    if (initialHash.layoutId && LAYOUTS.some((l) => l.id === initialHash.layoutId)) {
+      return initialHash.layoutId;
+    }
+    return LAYOUTS[0].id;
+  });
+  const [selectedPlotId, setSelectedPlotId] = useState<string | null>(() => {
+    const start = LAYOUTS.find((l) => l.id === initialHash.layoutId) ?? LAYOUTS[0];
+    return start.plots[0]?.id ?? null;
+  });
 
   const [statusMap, setStatusMap] = useState<Record<string, PlotStatus>>(() => {
     const defaults = buildDefaultStatusMap();
@@ -145,7 +160,7 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setToast({ id, message, tone });
     window.setTimeout(() => {
       setToast((prev) => (prev && prev.id === id ? null : prev));
-    }, 2900);
+    }, 2600);
   }, []);
 
   // Sync dark mode and layout accent theme on <html>
@@ -183,7 +198,17 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Browser hash navigation support
   useEffect(() => {
-    const onHash = () => setActivePage(parseHashToPage());
+    const onHash = () => {
+      const parsed = parseHashState();
+      setActivePage(parsed.page);
+      if (parsed.layoutId) {
+        const target = LAYOUTS.find((l) => l.id === parsed.layoutId);
+        if (target) {
+          setActiveLayoutIdState(target.id);
+          setSelectedPlotId(target.plots[0]?.id ?? null);
+        }
+      }
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -192,13 +217,12 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const target = LAYOUTS.find((l) => l.id === id);
     if (!target) return;
     setActiveLayoutIdState(target.id);
-    // Select first available plot cleanly
-    const firstPlot = target.plots[0];
-    setSelectedPlotId(firstPlot ? firstPlot.id : null);
+    setSelectedPlotId(target.plots[0]?.id ?? null);
   }, []);
 
   const navigate = useCallback(
     (page: PageId, layoutId?: string) => {
+      const nextLayoutId = layoutId ?? activeLayoutId;
       if (layoutId) {
         const target = LAYOUTS.find((l) => l.id === layoutId);
         if (target) {
@@ -207,13 +231,15 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
       }
       setActivePage(page);
-      const nextHash = PAGE_HASH_MAP[page];
+      const baseHash = PAGE_HASH_MAP[page];
+      const nextHash = page === 'masterplan' ? `${baseHash}?layout=${nextLayoutId}` : baseHash;
       if (window.location.hash !== nextHash) {
         window.location.hash = nextHash;
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      // Instant jump eliminates sluggish scroll animation while transitioning pages
+      window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    []
+    [activeLayoutId]
   );
 
   const toggleTheme = useCallback(() => {
