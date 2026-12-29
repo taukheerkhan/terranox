@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   BadgeCheck,
   Building2,
   ChevronDown,
@@ -38,7 +39,7 @@ import { MasterplanScene, type MasterplanSceneHandle } from '../components/Maste
 import { useTerranox } from '../context/TerranoxContext';
 import { STATUS_META } from '../data/layouts';
 import type { LandmarkItem, PlotStatus } from '../types';
-import { calculatePlotCost, formatINR, formatLakhs } from '../utils/cost';
+import { calculateEmi, calculatePlotCost, formatINR, formatLakhs } from '../utils/cost';
 
 type PlotFilter = 'all' | 'available' | 'hold' | 'booked' | 'sold' | 'east' | 'corner';
 
@@ -120,6 +121,10 @@ export const MasterplanPage: React.FC = () => {
   const cost = useMemo(
     () => calculatePlotCost(activePlot, activeLayout.ratePerSqFt),
     [activePlot, activeLayout.ratePerSqFt]
+  );
+  const emiPreview = useMemo(
+    () => calculateEmi(Math.round(cost.subtotal * 0.75), 9.0, 10),
+    [cost.subtotal]
   );
   const saved = isShortlisted(activeLayout.id, activePlot.id);
   const activePlotIdx = Math.max(0, activeLayout.plots.findIndex((p) => p.id === activePlot.id));
@@ -322,9 +327,9 @@ export const MasterplanPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Split: 2D / 3D Explorer (8 cols) + Sticky Plot Booking Card (4 cols) */}
-      <div className="mt-5 grid gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="min-w-0 lg:col-span-8">
+      {/* Full-Width 2D / 3D Masterplan Stage */}
+      <section className="mt-5">
+        <div className="min-w-0">
           {viewMode === 'map' ? (
             <div
               className={
@@ -437,7 +442,7 @@ export const MasterplanPage: React.FC = () => {
               </div>
 
               {/* Interactive 2D CAD SVG or Three.js 3D Canvas */}
-              <div className={isFullscreen ? 'relative flex-1 min-h-0' : 'relative h-[400px] sm:h-[490px] lg:h-[520px]'}>
+              <div className={isFullscreen ? 'relative flex-1 min-h-0' : 'relative h-[420px] sm:h-[490px] lg:h-[520px]'}>
                 {mapDim === '2d' ? (
                   <Masterplan2D
                     key={activeLayout.id}
@@ -733,233 +738,329 @@ export const MasterplanPage: React.FC = () => {
             </div>
           )}
 
-          {/* Nearby Landmarks */}
-          <section className="mt-8">
-            <h2 className="font-display text-lg font-bold text-[var(--ink)]">Nearby landmarks</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-              {activeLayout.landmarks.map((lm) => {
-                const Icon = landmarkIcon(lm.category);
-                return (
-                  <div key={lm.id} className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5">
-                    <Icon className="h-4.5 w-4.5 text-[var(--brand)]" />
-                    <div className="mt-2 text-[13px] font-semibold leading-snug text-[var(--ink)]">{lm.name}</div>
-                    <div className="mt-0.5 font-mono-tech text-[11px] text-[var(--ink-muted)]">{lm.distanceKm} · {lm.driveMin} min</div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
         </div>
+      </section>
 
-        {/* Sticky Right Plot Booking & Cost Card */}
-        <aside className="rounded-[22px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-6 mp-shadow-float lg:col-span-4 lg:sticky lg:top-[96px]">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <span className="text-xs font-semibold text-[var(--ink-muted)]">
-                {activePlot.block} · {activePlot.isCorner ? 'Corner plot' : 'Regular plot'}
-              </span>
-              <h2 className="font-display text-2xl font-extrabold tracking-tight text-[var(--ink)]">
-                Plot #{activePlot.number}
-              </h2>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                id="btn-prev-plot"
-                type="button"
-                onClick={() => stepPlot(-1)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--ink-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)] cursor-pointer"
-                aria-label="Previous plot"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                id="btn-next-plot"
-                type="button"
-                onClick={() => stepPlot(1)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--ink-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)] cursor-pointer"
-                aria-label="Next plot"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-              <button
-                id="btn-save-shortlist"
-                type="button"
-                onClick={() => toggleShortlist(activeLayout.id, activePlot.id)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                aria-label="Save plot to compare"
-              >
-                <Heart className="h-4.5 w-4.5" style={{ color: saved ? 'var(--brand)' : 'var(--ink-secondary)', fill: saved ? 'var(--brand)' : 'none' }} />
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-2 flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ backgroundColor: STATUS_META[activeStatus].softBg, color: STATUS_META[activeStatus].color }}>
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS_META[activeStatus].hex }} />
-              {STATUS_META[activeStatus].label}
-            </span>
-            <span className="text-xs text-[var(--ink-muted)]">{formatINR(cost.baseRate)} / sq.ft</span>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 overflow-hidden rounded-xl border border-[var(--border-strong)] text-sm">
-            <div className="border-r border-b border-[var(--border-strong)] p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Dimensions</div>
-              <div className="mt-0.5 font-mono-tech font-bold text-[var(--ink)]">{activePlot.widthFt}×{activePlot.depthFt} ft</div>
-            </div>
-            <div className="border-b border-[var(--border-strong)] p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Area</div>
-              <div className="mt-0.5 font-mono-tech font-bold text-[var(--ink)]">{activePlot.areaSqFt.toLocaleString('en-IN')} sf</div>
-            </div>
-            <div className="border-r border-[var(--border-strong)] p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Facing</div>
-              <div className="mt-0.5 flex items-center gap-1 font-semibold text-[var(--ink)]">
-                <Compass className="h-3.5 w-3.5 text-[var(--brand)]" />
-                {activePlot.facing}
-              </div>
-            </div>
-            <div className="p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Road Width</div>
-              <div className="mt-0.5 font-semibold text-[var(--ink)]">{activePlot.roadWidthFt} ft BT</div>
-            </div>
-          </div>
-
-          {activeStatus === 'booked' && (
-            <div
-              id="inspector-booked-warning"
-              className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs leading-relaxed text-[var(--ink)] dark:border-amber-400/30 dark:bg-amber-500/12"
-            >
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-              <span>
-                <strong className="font-bold">Already booked:</strong> Site visits for Plot #{activePlot.number} are waitlist-only. Consider selecting an available plot.
-              </span>
-            </div>
-          )}
-
-          <button
-            id="inspector-book-visit"
-            type="button"
-            disabled={activeStatus === 'sold'}
-            onClick={() => openVisitPass(activeLayout, activePlot)}
-            className={`mt-4 h-12 w-full rounded-xl text-[15px] font-bold transition ${
-              activeStatus === 'sold'
-                ? 'cursor-not-allowed border border-[var(--border-strong)] bg-[var(--bg-muted)] text-[var(--ink-muted)]'
-                : activeStatus === 'booked'
-                  ? 'cursor-pointer bg-amber-600 text-white shadow-sm hover:bg-amber-700'
-                  : 'cursor-pointer bg-[var(--brand)] text-white shadow-sm hover:bg-[var(--brand-hover)]'
-            }`}
-          >
-            {activeStatus === 'sold'
-              ? 'Plot Sold — Unavailable'
-              : activeStatus === 'booked'
-                ? 'Book Waitlist Visit Pass'
-                : 'Book Site Visit Pass'}
-          </button>
-
-          {activeStatus === 'sold' ? (
-            <button
-              id="btn-pick-next-available"
-              type="button"
-              onClick={() => {
-                const avail = activeLayout.plots.find(
-                  (p) => (statusMap[p.id] ?? p.defaultStatus) === 'available'
-                );
-                if (avail) {
-                  setSelectedPlotId(avail.id);
-                  if (viewMode === 'map') {
-                    if (mapDim === '2d') map2dRef.current?.focusPlot(avail);
-                    else sceneRef.current?.focusPlot(avail);
-                  }
-                }
-              }}
-              className="mt-2 w-full text-center text-xs font-bold text-[var(--brand)] hover:underline cursor-pointer"
-            >
-              Select next available plot →
-            </button>
-          ) : (
-            <p className="mt-2 text-center text-[11.5px] text-[var(--ink-muted)]">
-              No broker spam · Direct builder pass
-            </p>
-          )}
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <a href={waUrl} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-subtle)]">
-              <MessageCircle className="h-3.5 w-3.5 text-[#16a34a]" />
-              WhatsApp
-            </a>
-            <a href={gpsUrl} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-subtle)]">
-              <Navigation className="h-3.5 w-3.5" />
-              Directions
-              <ExternalLink className="h-3 w-3 opacity-50" />
-            </a>
-          </div>
-
-          <dl className="mt-5 space-y-2.5 border-t border-[var(--border)] pt-4 text-[13.5px]">
-            <div className="flex justify-between">
-              <dt className="text-[var(--ink-secondary)] underline decoration-dotted underline-offset-4">
-                Base cost ({activePlot.areaSqFt.toLocaleString('en-IN')} sf)
-              </dt>
-              <dd className="font-mono-tech text-[var(--ink)]">{formatINR(cost.baseCost)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-[var(--ink-secondary)]">{cost.plcLabel}</dt>
-              <dd className="font-mono-tech text-[var(--ink)]">{formatINR(cost.plcCost)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-[var(--ink-secondary)]">Karnataka Stamp & Reg (~6.6%)</dt>
-              <dd className="font-mono-tech text-[var(--ink)]">{formatINR(cost.govtChargesTotal)}</dd>
-            </div>
-            <div className="flex items-baseline justify-between border-t border-[var(--border)] pt-3">
-              <dt className="font-display text-[15px] font-bold text-[var(--ink)]">All-In Estimate</dt>
-              <dd className="font-mono-tech text-lg font-extrabold text-[var(--ink)]">{formatINR(cost.totalEstimate)}</dd>
-            </div>
-          </dl>
-
-          <button
-            type="button"
-            onClick={() => navigate('papers')}
-            className="mt-3 w-full text-center text-xs font-semibold text-[var(--ink)] underline underline-offset-4 hover:opacity-75 cursor-pointer"
-          >
-            Inspect 7-point legal checklist
-          </button>
-
-          <div className="mt-4 border-t border-[var(--border)] pt-3">
-            <button
-              id="toggle-demo-controls"
-              type="button"
-              onClick={() => setShowDemoFlip((v) => !v)}
-              className="flex w-full items-center justify-between text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
-            >
-              <span>Developer demo status flip</span>
-              <ChevronDown className={`h-3.5 w-3.5 transition ${showDemoFlip ? 'rotate-180' : ''}`} />
-            </button>
-            {showDemoFlip && (
-              <div className="mt-2.5 space-y-2">
-                <div className="grid grid-cols-4 gap-1.5">
-                  {(['available', 'hold', 'booked', 'sold'] as PlotStatus[]).map((st) => (
-                    <button
-                      key={st}
-                      id={`demo-flip-${st}`}
-                      type="button"
-                      onClick={() => setPlotStatus(activePlot.id, st)}
-                      className="rounded-lg border py-1.5 text-[11px] font-bold cursor-pointer"
-                      style={{
-                        borderColor: activeStatus === st ? STATUS_META[st].hex : 'var(--border)',
-                        backgroundColor: activeStatus === st ? STATUS_META[st].hex : 'var(--bg-muted)',
-                        color: activeStatus === st ? '#ffffff' : 'var(--ink-secondary)',
-                      }}
-                    >
-                      {STATUS_META[st].shortLabel}
-                    </button>
-                  ))}
+      {/* Selected Plot Details — Full-Width Bento Panel Immediately Below the 2D/3D Map */}
+      <section
+        id="plot-details-section"
+        aria-label={`Details for Plot #${activePlot.number}`}
+        className="mt-6 rounded-[24px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-5 mp-shadow-card sm:p-7"
+      >
+        <div className="grid gap-6 lg:grid-cols-12 lg:gap-8 lg:items-start">
+          {/* Left (7 cols): Identity, Specs, Actions & Demo Controls */}
+          <div className="min-w-0 lg:col-span-7">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--ink-muted)]">
+                    {activePlot.block} · {activePlot.isCorner ? 'Corner plot' : 'Regular plot'}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                    style={{ backgroundColor: STATUS_META[activeStatus].softBg, color: STATUS_META[activeStatus].color }}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: STATUS_META[activeStatus].hex }} />
+                    {STATUS_META[activeStatus].label}
+                  </span>
                 </div>
-                <button type="button" onClick={resetDemoStatuses} className="w-full text-center text-[10.5px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer">
-                  Reset all 72 plots
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="font-display text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl">
+                    Plot #{activePlot.number}
+                  </h2>
+                  <span className="font-mono-tech text-sm font-semibold text-[var(--ink-secondary)]">
+                    {formatINR(cost.baseRate)} / sq.ft
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  id="btn-prev-plot"
+                  type="button"
+                  onClick={() => stepPlot(-1)}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--ink-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)] cursor-pointer"
+                  aria-label="Previous plot"
+                >
+                  <ChevronLeft className="h-4.5 w-4.5" />
+                </button>
+                <button
+                  id="btn-next-plot"
+                  type="button"
+                  onClick={() => stepPlot(1)}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--ink-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)] cursor-pointer"
+                  aria-label="Next plot"
+                >
+                  <ChevronRight className="h-4.5 w-4.5" />
+                </button>
+                <button
+                  id="btn-save-shortlist"
+                  type="button"
+                  onClick={() => toggleShortlist(activeLayout.id, activePlot.id)}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  aria-label="Save plot to compare"
+                >
+                  <Heart
+                    className="h-4 w-4"
+                    style={{ color: saved ? 'var(--brand)' : 'var(--ink-secondary)', fill: saved ? 'var(--brand)' : 'none' }}
+                  />
+                  <span className="hidden sm:inline">{saved ? 'Saved' : 'Save'}</span>
                 </button>
               </div>
+            </div>
+
+            {/* 4-Card Horizontal Spec Strip */}
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Dimensions</div>
+                <div className="mt-1 font-mono-tech text-sm font-bold text-[var(--ink)]">{activePlot.widthFt}×{activePlot.depthFt} ft</div>
+              </div>
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Total Area</div>
+                <div className="mt-1 font-mono-tech text-sm font-bold text-[var(--ink)]">{activePlot.areaSqFt.toLocaleString('en-IN')} sq.ft</div>
+              </div>
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Vastu Facing</div>
+                <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-[var(--ink)]">
+                  <Compass className="h-4 w-4 text-[var(--brand)]" />
+                  {activePlot.facing}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Road Width</div>
+                <div className="mt-1 text-sm font-bold text-[var(--ink)]">{activePlot.roadWidthFt} ft BT</div>
+              </div>
+            </div>
+
+            {/* Booked Warning Banner */}
+            {activeStatus === 'booked' && (
+              <div
+                id="inspector-booked-warning"
+                className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-[var(--ink)] dark:border-amber-400/30 dark:bg-amber-500/12"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                <span>
+                  <strong className="font-bold">Already booked:</strong> Site visits for Plot #{activePlot.number} are waitlist-only. Consider selecting an available plot.
+                </span>
+              </div>
             )}
+
+            {/* Primary + Secondary Buyer Actions */}
+            <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <button
+                id="inspector-book-visit"
+                type="button"
+                disabled={activeStatus === 'sold'}
+                onClick={() => openVisitPass(activeLayout, activePlot)}
+                className={`h-12 w-full shrink-0 rounded-xl px-6 text-[14.5px] font-bold transition sm:w-auto sm:flex-1 ${
+                  activeStatus === 'sold'
+                    ? 'cursor-not-allowed border border-[var(--border-strong)] bg-[var(--bg-muted)] text-[var(--ink-muted)]'
+                    : activeStatus === 'booked'
+                      ? 'cursor-pointer bg-amber-600 text-white shadow-sm hover:bg-amber-700'
+                      : 'cursor-pointer bg-[var(--brand)] text-white shadow-sm hover:bg-[var(--brand-hover)]'
+                }`}
+              >
+                {activeStatus === 'sold'
+                  ? 'Plot Sold — Unavailable'
+                  : activeStatus === 'booked'
+                    ? 'Book Waitlist Visit Pass'
+                    : 'Book Site Visit Pass'}
+              </button>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:flex">
+                <a
+                  href={waUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--bg-subtle)]"
+                >
+                  <MessageCircle className="h-4 w-4 text-[#16a34a]" />
+                  WhatsApp
+                </a>
+                <a
+                  href={gpsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--bg-subtle)]"
+                >
+                  <Navigation className="h-4 w-4" />
+                  Directions
+                  <ExternalLink className="h-3 w-3 opacity-50" />
+                </a>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              {activeStatus === 'sold' ? (
+                <button
+                  id="btn-pick-next-available"
+                  type="button"
+                  onClick={() => {
+                    const avail = activeLayout.plots.find(
+                      (p) => (statusMap[p.id] ?? p.defaultStatus) === 'available'
+                    );
+                    if (avail) {
+                      setSelectedPlotId(avail.id);
+                      if (viewMode === 'map') {
+                        if (mapDim === '2d') map2dRef.current?.focusPlot(avail);
+                        else sceneRef.current?.focusPlot(avail);
+                      }
+                    }
+                  }}
+                  className="font-bold text-[var(--brand)] hover:underline cursor-pointer"
+                >
+                  Select next available plot →
+                </button>
+              ) : (
+                <span className="text-[var(--ink-muted)]">No broker spam · Direct builder pass</span>
+              )}
+
+              <button
+                type="button"
+                onClick={() => navigate('papers')}
+                className="font-semibold text-[var(--ink)] underline underline-offset-4 hover:opacity-75 cursor-pointer"
+              >
+                Inspect 7-point legal checklist
+              </button>
+            </div>
+
+            {/* Collapsible Developer Demo Status Flip */}
+            <div className="mt-5 border-t border-[var(--border)] pt-3.5">
+              <button
+                id="toggle-demo-controls"
+                type="button"
+                onClick={() => setShowDemoFlip((v) => !v)}
+                className="flex w-full items-center justify-between text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer sm:w-auto sm:gap-2"
+              >
+                <span>Developer demo status flip</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition ${showDemoFlip ? 'rotate-180' : ''}`} />
+              </button>
+              {showDemoFlip && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <div className="grid flex-1 grid-cols-4 gap-1.5 sm:max-w-xs">
+                    {(['available', 'hold', 'booked', 'sold'] as PlotStatus[]).map((st) => (
+                      <button
+                        key={st}
+                        id={`demo-flip-${st}`}
+                        type="button"
+                        onClick={() => setPlotStatus(activePlot.id, st)}
+                        className="rounded-lg border py-1.5 text-[11px] font-bold cursor-pointer"
+                        style={{
+                          borderColor: activeStatus === st ? STATUS_META[st].hex : 'var(--border)',
+                          backgroundColor: activeStatus === st ? STATUS_META[st].hex : 'var(--bg-muted)',
+                          color: activeStatus === st ? '#ffffff' : 'var(--ink-secondary)',
+                        }}
+                      >
+                        {STATUS_META[st].shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetDemoStatuses}
+                    className="text-[11px] font-semibold text-[var(--ink-muted)] underline underline-offset-2 hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    Reset all 72 plots
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-        </aside>
-      </div>
+
+          {/* Right (5 cols): Transparent All-In Cost Breakdown + Indicative EMI */}
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-5 sm:p-6 lg:col-span-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                Transparent Cost Estimate
+              </span>
+              <span className="rounded-full bg-[var(--bg)] px-2.5 py-0.5 font-mono-tech text-[10.5px] font-semibold text-[var(--ink-secondary)]">
+                {activeLayout.approvalType}
+              </span>
+            </div>
+
+            <dl className="mt-4 space-y-2.5 text-[13.5px]">
+              <div className="flex justify-between gap-2">
+                <dt className="text-[var(--ink-secondary)]">
+                  Base cost ({activePlot.areaSqFt.toLocaleString('en-IN')} sf × {formatINR(cost.baseRate)})
+                </dt>
+                <dd className="shrink-0 font-mono-tech font-medium text-[var(--ink)]">{formatINR(cost.baseCost)}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-[var(--ink-secondary)]">{cost.plcLabel}</dt>
+                <dd className="shrink-0 font-mono-tech font-medium text-[var(--ink)]">{formatINR(cost.plcCost)}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-[var(--ink-secondary)]">Karnataka Stamp & Reg (~6.6%)</dt>
+                <dd className="shrink-0 font-mono-tech font-medium text-[var(--ink)]">{formatINR(cost.govtChargesTotal)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border-strong)] pt-3.5">
+                <dt className="font-display text-base font-bold text-[var(--ink)]">All-In Estimate</dt>
+                <dd className="font-mono-tech text-xl font-extrabold text-[var(--ink)]">{formatINR(cost.totalEstimate)}</dd>
+              </div>
+            </dl>
+
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-3">
+              <div>
+                <div className="text-[10.5px] font-semibold text-[var(--ink-muted)]">Est. Loan EMI (75% LTV · 10y · 9%)</div>
+                <div className="font-mono-tech text-sm font-bold text-[var(--ink)]">
+                  {formatINR(emiPreview.monthlyEmi)} / mo
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('loans')}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--brand-soft)] px-3 py-1.5 text-[11px] font-bold text-[var(--brand)] transition hover:opacity-85 cursor-pointer"
+              >
+                Loans
+                <ArrowRight className="h-3 w-3" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Nearby Landmarks — Positioned Cleanly at the End Below Plot Details */}
+      <section id="nearby-landmarks-section" className="mt-10 border-t border-[var(--border)] pt-8">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl font-bold tracking-tight text-[var(--ink)] sm:text-2xl">
+              Nearby landmarks
+            </h2>
+            <p className="mt-0.5 text-sm text-[var(--ink-secondary)]">
+              Distances from {activeLayout.name}, {activeLayout.area}, Bidar
+            </p>
+          </div>
+          <a
+            href={gpsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-bold text-[var(--brand)] hover:underline"
+          >
+            Open in Google Maps
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {activeLayout.landmarks.map((lm) => {
+            const Icon = landmarkIcon(lm.category);
+            return (
+              <div
+                key={lm.id}
+                className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 transition hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-card)]"
+              >
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
+                  <Icon className="h-4.5 w-4.5" />
+                </span>
+                <div className="mt-3 text-[13.5px] font-bold leading-snug text-[var(--ink)]">{lm.name}</div>
+                <div className="mt-1 font-mono-tech text-[11.5px] text-[var(--ink-muted)]">
+                  {lm.distanceKm} · {lm.driveMin} min
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </main>
   );
 };

@@ -74,11 +74,11 @@ function getFramedPose(aspect: number, mode: '3d' | 'top') {
   }
   return {
     pos: new THREE.Vector3(
-      safe >= 1.2 ? 14 : 0,
-      Math.min(108, 56 * narrowScale),
-      Math.min(138, 64 * narrowScale)
+      safe >= 1.2 ? 10 : 0,
+      Math.min(108, 58 * narrowScale),
+      Math.min(142, 72 * narrowScale)
     ),
-    target: new THREE.Vector3(0, 0, 1.5),
+    target: new THREE.Vector3(0, 0, 3.0),
   };
 }
 
@@ -498,6 +498,7 @@ export const MasterplanScene = forwardRef<MasterplanSceneHandle, MasterplanScene
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h, false);
+        renderer.setViewport(0, 0, w, h);
       });
       ro.observe(container);
 
