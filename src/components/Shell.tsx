@@ -56,7 +56,9 @@ export const Header: React.FC = () => {
           {/* Center horizontal navigation tabs */}
           <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
             {NAV_TABS.map((tab) => {
-              const active = activePage === tab.id;
+              const active =
+                activePage === tab.id ||
+                (tab.id === 'home' && (activePage === 'layout' || activePage === 'developer'));
               return (
                 <button
                   key={tab.id}
@@ -142,7 +144,9 @@ export const Header: React.FC = () => {
         <div className="mx-auto grid max-w-lg grid-cols-5">
           {NAV_TABS.map((tab) => {
             const Icon = tab.icon;
-            const active = activePage === tab.id;
+            const active =
+              activePage === tab.id ||
+              (tab.id === 'home' && (activePage === 'layout' || activePage === 'developer'));
             return (
               <button
                 key={tab.id}

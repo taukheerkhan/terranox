@@ -12,7 +12,9 @@ interface TerranoxContextValue {
   theme: 'light' | 'dark';
   toggleTheme: () => void;
   activePage: PageId;
-  navigate: (page: PageId, layoutId?: string, plotId?: string) => void;
+  navigate: (page: PageId, layoutId?: string, plotId?: string, mapDim?: '2d' | '3d') => void;
+  preferredMapDim: '2d' | '3d';
+  setPreferredMapDim: (dim: '2d' | '3d') => void;
   layouts: LayoutData[];
   activeLayout: LayoutData;
   setActiveLayoutId: (id: string) => void;
@@ -49,25 +51,36 @@ const STORAGE_SHORTLIST = 'terranox_shortlist_v1';
 
 const PAGE_HASH_MAP: Record<PageId, string> = {
   home: '#/',
+  layout: '#/layout',
+  developer: '#/developer',
   masterplan: '#/masterplan',
   papers: '#/papers',
   loans: '#/loans',
   how: '#/how',
 };
 
-function parseHashState(): { page: PageId; layoutId?: string; plotId?: string } {
+function parseHashState(): {
+  page: PageId;
+  layoutId?: string;
+  plotId?: string;
+  mapDim?: '2d' | '3d';
+} {
   const raw = (window.location.hash || '').replace(/^#\/?/, '');
   const [pathPart, queryPart] = raw.split('?');
   const path = (pathPart || '').toLowerCase();
   const params = new URLSearchParams(queryPart || '');
-  const layoutId = params.get('layout') || undefined;
+  const layoutId = params.get('layout') || params.get('id') || undefined;
   const plotId = params.get('plot') || undefined;
+  const rawDim = (params.get('dim') || '').toLowerCase();
+  const mapDim: '2d' | '3d' | undefined = rawDim === '2d' ? '2d' : rawDim === '3d' ? '3d' : undefined;
   let page: PageId = 'home';
-  if (path === 'masterplan' || path === '3d') page = 'masterplan';
+  if (path === 'layout') page = 'layout';
+  else if (path === 'developer' || path === 'builder') page = 'developer';
+  else if (path === 'masterplan' || path === '3d') page = 'masterplan';
   else if (path === 'papers' || path === 'documents') page = 'papers';
   else if (path === 'loans' || path === 'emi') page = 'loans';
   else if (path === 'how' || path === 'faq' || path === 'builders') page = 'how';
-  return { page, layoutId, plotId };
+  return { page, layoutId, plotId, mapDim };
 }
 
 function buildDefaultStatusMap(): Record<string, PlotStatus> {
@@ -104,8 +117,14 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
   const [selectedPlotId, setSelectedPlotId] = useState<string | null>(() => {
     const start = LAYOUTS.find((l) => l.id === initialHash.layoutId) ?? LAYOUTS[0];
+    if (initialHash.plotId && start.plots.some((p) => p.id === initialHash.plotId)) {
+      return initialHash.plotId;
+    }
     return start.plots[0]?.id ?? null;
   });
+  const [preferredMapDim, setPreferredMapDim] = useState<'2d' | '3d'>(
+    initialHash.mapDim ?? '3d'
+  );
 
   const [statusMap, setStatusMap] = useState<Record<string, PlotStatus>>(() => {
     const defaults = buildDefaultStatusMap();
@@ -202,6 +221,9 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const onHash = () => {
       const parsed = parseHashState();
       setActivePage(parsed.page);
+      if (parsed.mapDim) {
+        setPreferredMapDim(parsed.mapDim);
+      }
       if (parsed.layoutId) {
         const target = LAYOUTS.find((l) => l.id === parsed.layoutId);
         if (target) {
@@ -225,11 +247,15 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setSelectedPlotId(target.plots[0]?.id ?? null);
     if (window.location.hash.startsWith('#/masterplan')) {
       window.history.replaceState(null, '', `#/masterplan?layout=${target.id}`);
+    } else if (window.location.hash.startsWith('#/layout')) {
+      window.history.replaceState(null, '', `#/layout?layout=${target.id}`);
+    } else if (window.location.hash.startsWith('#/developer')) {
+      window.history.replaceState(null, '', `#/developer?layout=${target.id}`);
     }
   }, []);
 
   const navigate = useCallback(
-    (page: PageId, layoutId?: string, plotId?: string) => {
+    (page: PageId, layoutId?: string, plotId?: string, mapDim?: '2d' | '3d') => {
       const nextLayoutId = layoutId ?? activeLayoutId;
       if (layoutId) {
         const target = LAYOUTS.find((l) => l.id === layoutId);
@@ -244,12 +270,17 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } else if (plotId) {
         setSelectedPlotId(plotId);
       }
+      if (mapDim) {
+        setPreferredMapDim(mapDim);
+      }
       setActivePage(page);
       const baseHash = PAGE_HASH_MAP[page];
       const nextHash =
         page === 'masterplan'
-          ? `${baseHash}?layout=${nextLayoutId}${plotId ? `&plot=${plotId}` : ''}`
-          : baseHash;
+          ? `${baseHash}?layout=${nextLayoutId}${mapDim ? `&dim=${mapDim}` : ''}${plotId ? `&plot=${plotId}` : ''}`
+          : page === 'layout' || page === 'developer'
+            ? `${baseHash}?layout=${nextLayoutId}`
+            : baseHash;
       if (window.location.hash !== nextHash) {
         window.location.hash = nextHash;
       }
@@ -370,6 +401,8 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     toggleTheme,
     activePage,
     navigate,
+    preferredMapDim,
+    setPreferredMapDim,
     layouts: LAYOUTS,
     activeLayout,
     setActiveLayoutId,

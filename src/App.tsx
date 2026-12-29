@@ -9,8 +9,10 @@ import {
 } from './components/Modals';
 import { Footer, Header } from './components/Shell';
 import { TerranoxProvider, useTerranox } from './context/TerranoxContext';
+import { DeveloperDetailPage } from './pages/DeveloperDetailPage';
 import { HomePage } from './pages/HomePage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
+import { LayoutDetailPage } from './pages/LayoutDetailPage';
 import { LoansPage } from './pages/LoansPage';
 import { MasterplanPage } from './pages/MasterplanPage';
 import { PapersPage } from './pages/PapersPage';
@@ -51,6 +53,8 @@ const TerranoxShell: React.FC = () => {
       <Header />
       <div key={activePage} className="flex-1 animate-page-in">
         {activePage === 'home' && <HomePage />}
+        {activePage === 'layout' && <LayoutDetailPage />}
+        {activePage === 'developer' && <DeveloperDetailPage />}
         {activePage === 'masterplan' && <MasterplanPage />}
         {activePage === 'papers' && <PapersPage />}
         {activePage === 'loans' && <LoansPage />}

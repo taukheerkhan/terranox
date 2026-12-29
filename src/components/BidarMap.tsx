@@ -7,6 +7,8 @@ interface BidarMapProps {
   layouts: LayoutData[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onOpenDetails: (id: string) => void;
+  onOpen2D: (id: string) => void;
   onOpen3D: (id: string) => void;
   onOpenVisit: (layout: LayoutData) => void;
   getAvailable: (id: string) => number;
@@ -24,6 +26,8 @@ export const BidarMap: React.FC<BidarMapProps> = ({
   layouts,
   selectedId,
   onSelect,
+  onOpenDetails,
+  onOpen2D,
   onOpen3D,
   onOpenVisit,
   getAvailable,
@@ -126,7 +130,7 @@ export const BidarMap: React.FC<BidarMapProps> = ({
 
       {/* Floating Preview Mini-Card docked bottom-right so Karanja Reservoir label stays completely unobstructed */}
       {active && (
-        <div className="animate-modal-rise absolute right-3.5 bottom-3.5 z-30 w-[320px] max-w-[calc(100%-28px)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-2xl">
+        <div className="animate-modal-rise absolute right-3.5 bottom-3.5 z-30 w-[356px] max-w-[calc(100%-28px)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-2xl">
           <button
             type="button"
             onClick={() => onSelect('')}
@@ -136,14 +140,14 @@ export const BidarMap: React.FC<BidarMapProps> = ({
             <X className="h-3.5 w-3.5" />
           </button>
           <div className="grid grid-cols-12">
-            <div className="col-span-5 h-28">
+            <div className="col-span-4 h-28">
               <img
                 src={active.heroImage}
                 alt={active.name}
                 className="h-full w-full object-cover"
               />
             </div>
-            <div className="col-span-7 flex flex-col justify-between p-2.5 pr-8">
+            <div className="col-span-8 flex flex-col justify-between p-2.5 pr-8">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--status-available)]">
@@ -165,17 +169,33 @@ export const BidarMap: React.FC<BidarMapProps> = ({
               <div className="mt-2 flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => onOpen3D(active.id)}
-                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-bold text-white cursor-pointer"
+                  onClick={() => onOpenDetails(active.id)}
+                  className="inline-flex flex-1 items-center justify-center rounded-lg px-2 py-1.5 text-[10.5px] font-bold text-white cursor-pointer"
                   style={{ backgroundColor: 'var(--brand)' }}
                 >
+                  Details
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpen2D(active.id)}
+                  className="shrink-0 rounded-lg border border-[var(--border-strong)] px-2 py-1.5 text-[10.5px] font-bold text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  aria-label="Open 2D Map"
+                >
+                  2D
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpen3D(active.id)}
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-[var(--border-strong)] px-2 py-1.5 text-[10.5px] font-bold text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  aria-label="Open 3D Map"
+                >
                   <Box className="h-3 w-3" />
-                  3D Plan
+                  3D
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenVisit(active)}
-                  className="rounded-lg border border-[var(--border-strong)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink)] cursor-pointer"
+                  className="shrink-0 rounded-lg border border-[var(--border-strong)] px-2 py-1.5 text-[10.5px] font-semibold text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                 >
                   Visit
                 </button>

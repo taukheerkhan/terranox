@@ -58,6 +58,8 @@ export const MasterplanPage: React.FC = () => {
   const {
     theme,
     toggleTheme,
+    preferredMapDim,
+    setPreferredMapDim,
     layouts,
     activeLayout,
     setActiveLayoutId,
@@ -77,7 +79,8 @@ export const MasterplanPage: React.FC = () => {
   const sceneRef = useRef<MasterplanSceneHandle | null>(null);
   const map2dRef = useRef<Masterplan2DHandle | null>(null);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
-  const [mapDim, setMapDim] = useState<'2d' | '3d'>('3d');
+  const mapDim = preferredMapDim;
+  const selectMapDim = setPreferredMapDim;
   const [filter, setFilter] = useState<PlotFilter>('all');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showDemoFlip, setShowDemoFlip] = useState(false);
@@ -187,7 +190,7 @@ export const MasterplanPage: React.FC = () => {
       {/* Listing Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <div className="mb-2 flex items-center gap-4">
+          <div className="mb-2 flex flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={() => navigate('home')}
@@ -195,6 +198,14 @@ export const MasterplanPage: React.FC = () => {
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               All Bidar layouts
+            </button>
+            <button
+              id="masterplan-layout-details"
+              type="button"
+              onClick={() => navigate('layout', activeLayout.id)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink-secondary)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--brand)] cursor-pointer"
+            >
+              Layout details &amp; papers
             </button>
             <button
               id="btn-share-layout"
@@ -221,7 +232,13 @@ export const MasterplanPage: React.FC = () => {
               {activeLayout.approvalLabel}
             </span>
             <span>·</span>
-            <span className="font-medium text-[var(--ink)]">{activeLayout.developerName}</span>
+            <button
+              type="button"
+              onClick={() => navigate('developer', activeLayout.id)}
+              className="font-medium text-[var(--ink)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--brand)] cursor-pointer"
+            >
+              {activeLayout.developerName}
+            </button>
             <span>·</span>
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5" />
@@ -284,7 +301,7 @@ export const MasterplanPage: React.FC = () => {
             type="button"
             onClick={() => {
               setViewMode('map');
-              setMapDim('2d');
+              selectMapDim('2d');
             }}
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
               viewMode === 'map' && mapDim === '2d'
@@ -300,7 +317,7 @@ export const MasterplanPage: React.FC = () => {
             type="button"
             onClick={() => {
               setViewMode('map');
-              setMapDim('3d');
+              selectMapDim('3d');
             }}
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
               viewMode === 'map' && mapDim === '3d'
@@ -345,7 +362,7 @@ export const MasterplanPage: React.FC = () => {
                     <button
                       id="btn-mode-2d"
                       type="button"
-                      onClick={() => setMapDim('2d')}
+                      onClick={() => selectMapDim('2d')}
                       className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer sm:px-3 sm:text-[11.5px] ${
                         mapDim === '2d'
                           ? 'bg-[var(--ink)] text-[var(--bg)] shadow-xs'
@@ -357,7 +374,7 @@ export const MasterplanPage: React.FC = () => {
                     <button
                       id="btn-mode-3d"
                       type="button"
-                      onClick={() => setMapDim('3d')}
+                      onClick={() => selectMapDim('3d')}
                       className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer sm:px-3 sm:text-[11.5px] ${
                         mapDim === '3d'
                           ? 'bg-[var(--ink)] text-[var(--bg)] shadow-xs'
@@ -630,7 +647,7 @@ export const MasterplanPage: React.FC = () => {
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedPlotId(p.id);
-                              setMapDim('2d');
+                              selectMapDim('2d');
                               setViewMode('map');
                               focusOnMap(p, '2d');
                             }}
@@ -643,7 +660,7 @@ export const MasterplanPage: React.FC = () => {
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedPlotId(p.id);
-                              setMapDim('3d');
+                              selectMapDim('3d');
                               setViewMode('map');
                               focusOnMap(p, '3d');
                             }}
@@ -705,7 +722,7 @@ export const MasterplanPage: React.FC = () => {
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedPlotId(p.id);
-                                  setMapDim('2d');
+                                  selectMapDim('2d');
                                   setViewMode('map');
                                   focusOnMap(p, '2d');
                                 }}
@@ -718,7 +735,7 @@ export const MasterplanPage: React.FC = () => {
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedPlotId(p.id);
-                                  setMapDim('3d');
+                                  selectMapDim('3d');
                                   setViewMode('map');
                                   focusOnMap(p, '3d');
                                 }}

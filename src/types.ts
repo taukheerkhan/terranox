@@ -1,4 +1,4 @@
-export type PageId = 'home' | 'masterplan' | 'papers' | 'loans' | 'how';
+export type PageId = 'home' | 'layout' | 'developer' | 'masterplan' | 'papers' | 'loans' | 'how';
 
 export type LayoutThemeKey = 'emerald' | 'royal' | 'forest' | 'amethyst';
 
