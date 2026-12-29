@@ -238,7 +238,6 @@ export const CompareModal: React.FC = () => {
     statusMap,
     removeShortlist,
     navigate,
-    setSelectedPlotId,
     openVisitPass,
   } = useTerranox();
 
@@ -347,8 +346,7 @@ export const CompareModal: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setCompareOpen(false);
-                        navigate('masterplan', layout.id);
-                        setTimeout(() => setSelectedPlotId(plot.id), 40);
+                        navigate('masterplan', layout.id, plot.id);
                       }}
                       className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer"
                     >

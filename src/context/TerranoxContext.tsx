@@ -12,7 +12,7 @@ interface TerranoxContextValue {
   theme: 'light' | 'dark';
   toggleTheme: () => void;
   activePage: PageId;
-  navigate: (page: PageId, layoutId?: string) => void;
+  navigate: (page: PageId, layoutId?: string, plotId?: string) => void;
   layouts: LayoutData[];
   activeLayout: LayoutData;
   setActiveLayoutId: (id: string) => void;
@@ -55,18 +55,19 @@ const PAGE_HASH_MAP: Record<PageId, string> = {
   how: '#/how',
 };
 
-function parseHashState(): { page: PageId; layoutId?: string } {
+function parseHashState(): { page: PageId; layoutId?: string; plotId?: string } {
   const raw = (window.location.hash || '').replace(/^#\/?/, '');
   const [pathPart, queryPart] = raw.split('?');
   const path = (pathPart || '').toLowerCase();
   const params = new URLSearchParams(queryPart || '');
   const layoutId = params.get('layout') || undefined;
+  const plotId = params.get('plot') || undefined;
   let page: PageId = 'home';
   if (path === 'masterplan' || path === '3d') page = 'masterplan';
   else if (path === 'papers' || path === 'documents') page = 'papers';
   else if (path === 'loans' || path === 'emi') page = 'loans';
   else if (path === 'how' || path === 'faq' || path === 'builders') page = 'how';
-  return { page, layoutId };
+  return { page, layoutId, plotId };
 }
 
 function buildDefaultStatusMap(): Record<string, PlotStatus> {
@@ -205,7 +206,11 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         const target = LAYOUTS.find((l) => l.id === parsed.layoutId);
         if (target) {
           setActiveLayoutIdState(target.id);
-          setSelectedPlotId(target.plots[0]?.id ?? null);
+          if (parsed.plotId && target.plots.some((p) => p.id === parsed.plotId)) {
+            setSelectedPlotId(parsed.plotId);
+          } else {
+            setSelectedPlotId(target.plots[0]?.id ?? null);
+          }
         }
       }
     };
@@ -224,23 +229,32 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const navigate = useCallback(
-    (page: PageId, layoutId?: string) => {
+    (page: PageId, layoutId?: string, plotId?: string) => {
       const nextLayoutId = layoutId ?? activeLayoutId;
       if (layoutId) {
         const target = LAYOUTS.find((l) => l.id === layoutId);
         if (target) {
           setActiveLayoutIdState(target.id);
-          setSelectedPlotId(target.plots[0]?.id ?? null);
+          if (plotId && target.plots.some((p) => p.id === plotId)) {
+            setSelectedPlotId(plotId);
+          } else {
+            setSelectedPlotId(target.plots[0]?.id ?? null);
+          }
         }
+      } else if (plotId) {
+        setSelectedPlotId(plotId);
       }
       setActivePage(page);
       const baseHash = PAGE_HASH_MAP[page];
-      const nextHash = page === 'masterplan' ? `${baseHash}?layout=${nextLayoutId}` : baseHash;
+      const nextHash =
+        page === 'masterplan'
+          ? `${baseHash}?layout=${nextLayoutId}${plotId ? `&plot=${plotId}` : ''}`
+          : baseHash;
       if (window.location.hash !== nextHash) {
         window.location.hash = nextHash;
       }
       // Instant jump eliminates sluggish scroll animation while transitioning pages
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     },
     [activeLayoutId]
   );
@@ -274,7 +288,8 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const resetDemoStatuses = useCallback(() => {
     setStatusMap(buildDefaultStatusMap());
-    showToast('All 80 plot statuses reset to default live snapshot', 'info');
+    const totalPlots = LAYOUTS.reduce((acc, l) => acc + l.plots.length, 0);
+    showToast(`All ${totalPlots} plot statuses reset to default live snapshot`, 'info');
   }, [showToast]);
 
   const isShortlisted = useCallback(
@@ -285,26 +300,22 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const toggleShortlist = useCallback(
     (layoutId: string, plotId: string) => {
-      setShortlist((prev) => {
-        const exists = prev.some((i) => i.layoutId === layoutId && i.plotId === plotId);
-        if (exists) {
-          showToast('Removed plot from shortlist', 'info');
-          return prev.filter((i) => !(i.layoutId === layoutId && i.plotId === plotId));
-        }
-        if (prev.length >= 3) {
-          showToast('You can compare up to 3 plots side by side', 'warn');
-          return prev;
-        }
-        const layout = LAYOUTS.find((l) => l.id === layoutId);
-        const plot = layout?.plots.find((p) => p.id === plotId);
-        showToast(
-          `Saved Plot #${plot?.number ?? ''} to shortlist (${prev.length + 1}/3)`,
-          'success'
-        );
-        return [...prev, { layoutId, plotId }];
-      });
+      const exists = shortlist.some((i) => i.layoutId === layoutId && i.plotId === plotId);
+      if (exists) {
+        setShortlist((prev) => prev.filter((i) => !(i.layoutId === layoutId && i.plotId === plotId)));
+        showToast('Removed plot from shortlist', 'info');
+        return;
+      }
+      if (shortlist.length >= 3) {
+        showToast('You can compare up to 3 plots side by side', 'warn');
+        return;
+      }
+      const layout = LAYOUTS.find((l) => l.id === layoutId);
+      const plot = layout?.plots.find((p) => p.id === plotId);
+      setShortlist((prev) => [...prev, { layoutId, plotId }]);
+      showToast(`Saved Plot #${plot?.number ?? ''} to shortlist (${shortlist.length + 1}/3)`, 'success');
     },
-    [showToast]
+    [shortlist, showToast]
   );
 
   const removeShortlist = useCallback((plotId: string) => {
@@ -341,18 +352,17 @@ export const TerranoxProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const toggleSaveLayout = useCallback(
     (layoutId: string) => {
-      setSavedLayoutIds((prev) => {
-        const exists = prev.includes(layoutId);
-        const layout = LAYOUTS.find((l) => l.id === layoutId);
-        if (exists) {
-          showToast(`Removed ${layout?.name ?? 'layout'} from favorites`, 'info');
-          return prev.filter((id) => id !== layoutId);
-        }
+      const exists = savedLayoutIds.includes(layoutId);
+      const layout = LAYOUTS.find((l) => l.id === layoutId);
+      if (exists) {
+        setSavedLayoutIds((prev) => prev.filter((id) => id !== layoutId));
+        showToast(`Removed ${layout?.name ?? 'layout'} from favorites`, 'info');
+      } else {
+        setSavedLayoutIds((prev) => [...prev, layoutId]);
         showToast(`Saved ${layout?.name ?? 'layout'} to favorites`, 'success');
-        return [...prev, layoutId];
-      });
+      }
     },
-    [showToast]
+    [savedLayoutIds, showToast]
   );
 
   const value: TerranoxContextValue = {

@@ -142,8 +142,16 @@ export const LoansPage: React.FC = () => {
               <p className="mt-3 text-sm text-[var(--ink-secondary)]">{bank.processingNote}</p>
             </div>
             <div className="mt-5 flex flex-wrap gap-2">
-              <button type="button" onClick={() => { setInterestRate(bank.rateNum); setTenureYears(Math.min(tenureYears, bank.maxTenureYears)); window.scrollTo({ top: 100, behavior: 'smooth' }); }} className="rounded-full border border-[var(--border-strong)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer">
-                Use {bank.rateNum}%
+              <button
+                type="button"
+                onClick={() => {
+                  setInterestRate(bank.rateNum);
+                  setTenureYears(Math.min(tenureYears, bank.maxTenureYears));
+                  if (window.scrollY > 240) window.scrollTo({ top: 100, behavior: 'instant' });
+                }}
+                className="rounded-full border border-[var(--border-strong)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                Use {bank.rateNum.toFixed(2)}%
               </button>
               <button type="button" onClick={() => setLoanCallbackBank(bank)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--ink)] px-4 py-2 text-xs font-bold text-[var(--bg)] hover:opacity-90 cursor-pointer">
                 <PhoneCall className="h-3.5 w-3.5" />
