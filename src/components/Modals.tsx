@@ -356,13 +356,20 @@ export const CompareModal: React.FC = () => {
                     </button>
                     <button
                       type="button"
+                      disabled={status === 'sold'}
                       onClick={() => {
                         setCompareOpen(false);
                         openVisitPass(layout, plot);
                       }}
-                      className="rounded-xl bg-[var(--brand)] py-2 text-xs font-bold text-white cursor-pointer"
+                      className={`rounded-xl py-2 text-xs font-bold ${
+                        status === 'sold'
+                          ? 'cursor-not-allowed border border-[var(--border-strong)] bg-[var(--bg-muted)] text-[var(--ink-muted)]'
+                          : status === 'booked'
+                            ? 'cursor-pointer bg-amber-600 text-white hover:bg-amber-700'
+                            : 'cursor-pointer bg-[var(--brand)] text-white hover:bg-[var(--brand-hover)]'
+                      }`}
                     >
-                      Book Visit
+                      {status === 'sold' ? 'Sold' : status === 'booked' ? 'Waitlist Visit' : 'Book Visit'}
                     </button>
                   </div>
                 </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   BadgeCheck,
   Building2,
@@ -578,7 +579,83 @@ export const MasterplanPage: React.FC = () => {
                   Reset demo
                 </button>
               </div>
-              <div className="overflow-x-auto">
+              {/* Mobile Stacked Plot Cards (zero horizontal cutoff on 390px!) */}
+              <div className="divide-y divide-[var(--border)] md:hidden">
+                {filteredPlots.map((p) => {
+                  const st = statusMap[p.id] ?? p.defaultStatus;
+                  const pc = calculatePlotCost(p, activeLayout.ratePerSqFt);
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => setSelectedPlotId(p.id)}
+                      className={`p-4 transition cursor-pointer ${p.id === activePlot.id ? 'bg-[var(--brand-soft)]' : 'hover:bg-[var(--bg-subtle)]'}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-display text-base font-bold text-[var(--ink)]">Plot #{p.number}</span>
+                            {p.isCorner && (
+                              <span className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[9.5px] font-bold text-[var(--ink-secondary)]">
+                                CORNER
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                            {p.block} · {p.widthFt}×{p.depthFt} ft ({p.areaSqFt} sf)
+                          </div>
+                        </div>
+                        <span
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                          style={{ backgroundColor: STATUS_META[st].softBg, color: STATUS_META[st].color }}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: STATUS_META[st].hex }} />
+                          {STATUS_META[st].label}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                        <div className="flex items-center gap-3 text-xs text-[var(--ink-secondary)]">
+                          <span><strong className="text-[var(--ink)]">{p.facing}</strong> facing</span>
+                          <span>{p.roadWidthFt} ft rd</span>
+                          <span className="font-mono-tech font-bold text-[var(--ink)]">{formatLakhs(pc.totalEstimate)}</span>
+                        </div>
+                        <div className="inline-flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedPlotId(p.id);
+                              setMapDim('2d');
+                              setViewMode('map');
+                              focusOnMap(p, '2d');
+                            }}
+                            className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] cursor-pointer"
+                          >
+                            2D
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedPlotId(p.id);
+                              setMapDim('3d');
+                              setViewMode('map');
+                              focusOnMap(p, '3d');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--ink)] px-2.5 py-1 text-[11px] font-bold text-[var(--bg)] cursor-pointer"
+                          >
+                            <Eye className="h-3 w-3" />
+                            3D
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Full Inventory Table */}
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[640px] text-left text-sm">
                   <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                     <tr>
@@ -746,18 +823,63 @@ export const MasterplanPage: React.FC = () => {
             </div>
           </div>
 
+          {activeStatus === 'booked' && (
+            <div
+              id="inspector-booked-warning"
+              className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs leading-relaxed text-[var(--ink)] dark:border-amber-400/30 dark:bg-amber-500/12"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <span>
+                <strong className="font-bold">Already booked:</strong> Site visits for Plot #{activePlot.number} are waitlist-only. Consider selecting an available plot.
+              </span>
+            </div>
+          )}
+
           <button
             id="inspector-book-visit"
             type="button"
+            disabled={activeStatus === 'sold'}
             onClick={() => openVisitPass(activeLayout, activePlot)}
-            className="mt-4 h-12 w-full rounded-xl bg-[var(--brand)] text-[15px] font-bold text-white shadow-sm transition hover:bg-[var(--brand-hover)] cursor-pointer"
+            className={`mt-4 h-12 w-full rounded-xl text-[15px] font-bold transition ${
+              activeStatus === 'sold'
+                ? 'cursor-not-allowed border border-[var(--border-strong)] bg-[var(--bg-muted)] text-[var(--ink-muted)]'
+                : activeStatus === 'booked'
+                  ? 'cursor-pointer bg-amber-600 text-white shadow-sm hover:bg-amber-700'
+                  : 'cursor-pointer bg-[var(--brand)] text-white shadow-sm hover:bg-[var(--brand-hover)]'
+            }`}
           >
-            Book Site Visit Pass
+            {activeStatus === 'sold'
+              ? 'Plot Sold — Unavailable'
+              : activeStatus === 'booked'
+                ? 'Book Waitlist Visit Pass'
+                : 'Book Site Visit Pass'}
           </button>
 
-          <p className="mt-2 text-center text-[11.5px] text-[var(--ink-muted)]">
-            No broker spam · Direct builder pass
-          </p>
+          {activeStatus === 'sold' ? (
+            <button
+              id="btn-pick-next-available"
+              type="button"
+              onClick={() => {
+                const avail = activeLayout.plots.find(
+                  (p) => (statusMap[p.id] ?? p.defaultStatus) === 'available'
+                );
+                if (avail) {
+                  setSelectedPlotId(avail.id);
+                  if (viewMode === 'map') {
+                    if (mapDim === '2d') map2dRef.current?.focusPlot(avail);
+                    else sceneRef.current?.focusPlot(avail);
+                  }
+                }
+              }}
+              className="mt-2 w-full text-center text-xs font-bold text-[var(--brand)] hover:underline cursor-pointer"
+            >
+              Select next available plot →
+            </button>
+          ) : (
+            <p className="mt-2 text-center text-[11.5px] text-[var(--ink-muted)]">
+              No broker spam · Direct builder pass
+            </p>
+          )}
 
           <div className="mt-3 grid grid-cols-2 gap-2">
             <a href={waUrl} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-subtle)]">

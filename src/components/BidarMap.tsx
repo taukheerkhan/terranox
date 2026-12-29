@@ -31,7 +31,7 @@ export const BidarMap: React.FC<BidarMapProps> = ({
   const active = layouts.find((l) => l.id === selectedId) ?? null;
 
   return (
-    <div className="relative h-full min-h-[460px] w-full overflow-hidden rounded-[20px] border border-[var(--border)] bg-[#ebeae2] dark:bg-[#191d24]">
+    <div className="relative h-full min-h-[440px] w-full overflow-hidden rounded-[20px] border border-[var(--border)] bg-[#ebeae2] dark:bg-[#191d24]">
       {/* Stylized architectural street map of Bidar, Karnataka (zero external API keys!) */}
       <svg
         viewBox="0 0 800 600"
@@ -41,8 +41,8 @@ export const BidarMap: React.FC<BidarMapProps> = ({
       >
         {/* Subtle terrain blocks */}
         <rect width="800" height="600" fill="currentColor" className="text-[#ebeae2] dark:text-[#181c23]" />
-        <ellipse cx="215" cy="465" rx="115" ry="70" fill="#bcdbf0" className="dark:fill-[#1d3549]" />
-        <text x="215" y="472" textAnchor="middle" fontSize="12" fontWeight="600" fill="#2d668f" className="dark:fill-[#7dbbe6]">
+        <ellipse cx="200" cy="468" rx="115" ry="70" fill="#bcdbf0" className="dark:fill-[#1d3549]" />
+        <text x="192" y="476" textAnchor="middle" fontSize="12" fontWeight="600" fill="#2d668f" className="dark:fill-[#7dbbe6]">
           Karanja Reservoir
         </text>
 
@@ -96,7 +96,7 @@ export const BidarMap: React.FC<BidarMapProps> = ({
         Bidar, Karnataka · {layouts.length} verified layouts
       </div>
 
-      {/* Interactive Price-Pill Pins */}
+      {/* Interactive Price-Pill Pins (high-contrast active coral in both Day & Night modes) */}
       {layouts.map((layout) => {
         const pos = PIN_POSITIONS[layout.id] ?? { x: '50%', y: '50%' };
         const isSelected = layout.id === selectedId;
@@ -110,21 +110,23 @@ export const BidarMap: React.FC<BidarMapProps> = ({
               left: pos.x,
               top: pos.y,
               transform: isSelected ? 'translate(-50%, -50%) scale(1.12)' : 'translate(-50%, -50%)',
-              backgroundColor: isSelected ? '#1a1a1a' : '#ffffff',
-              color: isSelected ? '#ffffff' : '#1a1a1a',
               zIndex: isSelected ? 20 : 10,
             }}
-            className="absolute inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-black/10 px-3 py-1.5 font-mono-tech text-[12.5px] font-bold shadow-[0_4px_14px_rgba(0,0,0,0.18)] transition hover:scale-110 cursor-pointer"
+            className={`absolute inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-3 py-1.5 font-mono-tech text-[12.5px] font-bold transition hover:scale-110 cursor-pointer ${
+              isSelected
+                ? 'border-white/80 bg-[#d93829] text-white shadow-[0_6px_20px_rgba(217,56,41,0.48)] ring-2 ring-[#d93829]/30 dark:bg-[#f25f4c] dark:text-white'
+                : 'border-black/10 bg-white text-neutral-900 shadow-[0_4px_14px_rgba(0,0,0,0.18)] dark:border-white/20 dark:bg-[#1f2633] dark:text-neutral-100'
+            }`}
           >
             {formatINR(layout.ratePerSqFt)}
-            <span className="font-sans text-[10px] font-medium opacity-70">/sf</span>
+            <span className="font-sans text-[10px] font-medium opacity-75">/sf</span>
           </button>
         );
       })}
 
-      {/* Floating Preview Mini-Card when a price pin is selected */}
+      {/* Floating Preview Mini-Card docked bottom-right so Karanja Reservoir label stays completely unobstructed */}
       {active && (
-        <div className="animate-modal-rise absolute bottom-4 left-4 right-4 z-30 mx-auto max-w-sm overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-2xl">
+        <div className="animate-modal-rise absolute right-3.5 bottom-3.5 z-30 w-[320px] max-w-[calc(100%-28px)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-2xl">
           <button
             type="button"
             onClick={() => onSelect('')}
@@ -134,29 +136,29 @@ export const BidarMap: React.FC<BidarMapProps> = ({
             <X className="h-3.5 w-3.5" />
           </button>
           <div className="grid grid-cols-12">
-            <div className="col-span-5 h-32">
+            <div className="col-span-5 h-28">
               <img
                 src={active.heroImage}
                 alt={active.name}
                 className="h-full w-full object-cover"
               />
             </div>
-            <div className="col-span-7 flex flex-col justify-between p-3 pr-8">
+            <div className="col-span-7 flex flex-col justify-between p-2.5 pr-8">
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[var(--status-available)]">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--status-available)]">
                     <BadgeCheck className="h-3 w-3" />
                     {active.approvalType}
                   </span>
-                  <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[var(--ink)]">
+                  <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-[var(--ink)]">
                     <Star className="h-3 w-3 fill-current" />
                     {active.rating.toFixed(1)}
                   </span>
                 </div>
-                <h4 className="mt-0.5 truncate font-display text-sm font-bold text-[var(--ink)]">
+                <h4 className="mt-0.5 truncate font-display text-[13.5px] font-bold text-[var(--ink)]">
                   {active.name}
                 </h4>
-                <p className="truncate text-[11px] text-[var(--ink-secondary)]">
+                <p className="truncate text-[10.5px] text-[var(--ink-secondary)]">
                   {getAvailable(active.id)} plots left · {active.area}
                 </p>
               </div>

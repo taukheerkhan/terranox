@@ -146,7 +146,7 @@ export const Masterplan2D = forwardRef<Masterplan2DHandle, Masterplan2DProps>(
       >
         <svg
           ref={svgRef}
-          viewBox="0 0 1000 720"
+          viewBox="0 -60 1000 820"
           className="h-full w-full cursor-grab active:cursor-grabbing"
           preserveAspectRatio="xMidYMid meet"
           aria-label={`Interactive 2D masterplan for ${layout.name}`}
@@ -257,7 +257,7 @@ export const Masterplan2D = forwardRef<Masterplan2DHandle, Masterplan2DProps>(
               <g>
                 {/* Karanja Reservoir on East */}
                 <rect x={sx(34)} y={sy(-34)} width={sw(28)} height={sw(70)} rx="16" fill="#2692c2" fillOpacity="0.72" />
-                <text x={sx(46.5)} y={sy(0)} textAnchor="middle" fontSize="14" fontWeight="800" fill="#ffffff" transform={`rotate(90 ${sx(46.5)} ${sy(0)})`}>
+                <text x={sx(48.5)} y={sy(16.5)} textAnchor="middle" fontSize="13.5" fontWeight="800" fill="#ffffff" transform={`rotate(90 ${sx(48.5)} ${sy(16.5)})`}>
                   KARANJA RESERVOIR
                 </text>
                 {/* Wooden boardwalk pier */}
@@ -289,14 +289,15 @@ export const Masterplan2D = forwardRef<Masterplan2DHandle, Masterplan2DProps>(
 
             {layout.planGeometry === 'boulevard' && (
               <g>
-                {/* Bidar Fort silhouette banner north */}
-                <rect x={sx(-24)} y={sy(-36.5)} width={sw(48)} height={sw(3.6)} rx="4" fill="#b17d60" />
-                <circle cx={sx(-24)} cy={sy(-34.8)} r={sw(2.2)} fill="#9b6a4e" />
-                <circle cx={sx(0)} cy={sy(-34.8)} r={sw(2.2)} fill="#9b6a4e" />
-                <circle cx={sx(24)} cy={sy(-34.8)} r={sw(2.2)} fill="#9b6a4e" />
-                <text x={sx(0)} y={sy(-34.2)} textAnchor="middle" fontSize="11.5" fontWeight="800" fill="#ffffff">
+                {/* Bidar Fort silhouette banner north — label pill cleanly ABOVE bastions */}
+                <rect x={sx(-15)} y={sy(-42.2)} width={sw(30)} height={sw(3.6)} rx="10" fill={isDark ? '#1e293b' : '#1a1a1a'} />
+                <text x={sx(0)} y={sy(-39.8)} textAnchor="middle" fontSize="11.5" fontWeight="800" fill="#ffffff">
                   BIDAR FORT VIEW CORRIDOR ↑
                 </text>
+                <rect x={sx(-24)} y={sy(-36.4)} width={sw(48)} height={sw(3.4)} rx="4" fill="#b17d60" />
+                <circle cx={sx(-24)} cy={sy(-34.7)} r={sw(2.1)} fill="#9b6a4e" />
+                <circle cx={sx(0)} cy={sy(-34.7)} r={sw(2.1)} fill="#9b6a4e" />
+                <circle cx={sx(24)} cy={sy(-34.7)} r={sw(2.1)} fill="#9b6a4e" />
 
                 {/* Roads */}
                 <rect x={sx(-36.5)} y={sy(-27.8)} width={sw(73)} height={sw(4.8)} fill={roadFill} />

@@ -129,17 +129,17 @@ export const HomePage: React.FC = () => {
             A transparent marketplace connecting families directly with sanctioned layout developers — live 3D plans, clear legal checks, and zero broker spam.
           </p>
 
-          {/* Floating Search Pill */}
+          {/* Floating Search Pill — adapts cleanly to dark elevated surface in Night Mode */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               scrollToListings();
             }}
-            className="mx-auto mt-8 max-w-4xl rounded-[24px] bg-white p-2 text-left shadow-[0_18px_50px_rgba(0,0,0,0.32)] sm:rounded-full"
+            className="mx-auto mt-8 max-w-4xl rounded-[24px] bg-white p-2 text-left shadow-[0_18px_50px_rgba(0,0,0,0.32)] sm:rounded-full dark:border dark:border-white/15 dark:bg-[#1a1f28]"
           >
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-0">
-              <label className="flex min-w-0 flex-[1.45] flex-col rounded-full px-5 py-2.5 transition hover:bg-neutral-100 cursor-text">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900">
+              <label className="flex min-w-0 flex-[1.45] flex-col rounded-full px-5 py-2.5 transition hover:bg-neutral-100 focus-within:bg-neutral-100 dark:hover:bg-white/8 dark:focus-within:bg-white/10 cursor-text">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-200">
                   Location or builder
                 </span>
                 <input
@@ -148,45 +148,45 @@ export const HomePage: React.FC = () => {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Bidar, Karanja, Surya..."
-                  className="mt-0.5 w-full bg-transparent text-[14px] font-medium text-neutral-900 placeholder:text-neutral-500 outline-none"
+                  className="mt-0.5 w-full bg-transparent text-[14px] font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none dark:text-neutral-100 dark:placeholder:text-neutral-400"
                 />
               </label>
 
-              <span className="hidden h-8 w-px shrink-0 bg-neutral-200 sm:block" />
+              <span className="hidden h-8 w-px shrink-0 bg-neutral-200 dark:bg-white/12 sm:block" />
 
-              <label className="flex min-w-0 flex-1 flex-col rounded-full px-4 py-2.5 transition hover:bg-neutral-100 cursor-pointer">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900">
+              <label className="flex min-w-0 flex-1 flex-col rounded-full px-4 py-2.5 transition hover:bg-neutral-100 focus-within:bg-neutral-100 dark:hover:bg-white/8 dark:focus-within:bg-white/10 cursor-pointer">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-200">
                   Approval
                 </span>
                 <select
                   id="hero-filter-approval"
                   value={approvalFilter}
                   onChange={(e) => setApprovalFilter(e.target.value as 'All' | 'BUDA' | 'DTCP')}
-                  className="mt-0.5 w-full bg-transparent text-[14px] font-medium text-neutral-900 outline-none cursor-pointer"
+                  className="mt-0.5 w-full bg-transparent text-[14px] font-medium text-neutral-900 focus:outline-none dark:text-neutral-100 cursor-pointer"
                 >
-                  <option value="All">All (BUDA / DTCP)</option>
-                  <option value="BUDA">BUDA Approved</option>
-                  <option value="DTCP">DTCP Approved</option>
+                  <option value="All" className="dark:bg-[#1a1f28] dark:text-neutral-100">All (BUDA / DTCP)</option>
+                  <option value="BUDA" className="dark:bg-[#1a1f28] dark:text-neutral-100">BUDA Approved</option>
+                  <option value="DTCP" className="dark:bg-[#1a1f28] dark:text-neutral-100">DTCP Approved</option>
                 </select>
               </label>
 
-              <span className="hidden h-8 w-px shrink-0 bg-neutral-200 sm:block" />
+              <span className="hidden h-8 w-px shrink-0 bg-neutral-200 dark:bg-white/12 sm:block" />
 
-              <label className="flex min-w-0 flex-1 flex-col rounded-full px-4 py-2.5 transition hover:bg-neutral-100 cursor-pointer">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900">
+              <label className="flex min-w-0 flex-1 flex-col rounded-full px-4 py-2.5 transition hover:bg-neutral-100 focus-within:bg-neutral-100 dark:hover:bg-white/8 dark:focus-within:bg-white/10 cursor-pointer">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900 dark:text-neutral-200">
                   Max budget
                 </span>
                 <select
                   id="hero-filter-rate"
                   value={maxRate}
                   onChange={(e) => setMaxRate(Number(e.target.value))}
-                  className="mt-0.5 w-full bg-transparent text-[14px] font-medium text-neutral-900 outline-none cursor-pointer"
+                  className="mt-0.5 w-full bg-transparent text-[14px] font-medium text-neutral-900 focus:outline-none dark:text-neutral-100 cursor-pointer"
                 >
-                  <option value={1600}>Any rate / sq.ft</option>
-                  <option value={1450}>Up to ₹1,450 / sq.ft</option>
-                  <option value={1250}>Up to ₹1,250 / sq.ft</option>
-                  <option value={1150}>Up to ₹1,150 / sq.ft</option>
-                  <option value={1050}>Up to ₹1,050 / sq.ft</option>
+                  <option value={1600} className="dark:bg-[#1a1f28] dark:text-neutral-100">Any rate / sq.ft</option>
+                  <option value={1450} className="dark:bg-[#1a1f28] dark:text-neutral-100">Up to ₹1,450 / sq.ft</option>
+                  <option value={1250} className="dark:bg-[#1a1f28] dark:text-neutral-100">Up to ₹1,250 / sq.ft</option>
+                  <option value={1150} className="dark:bg-[#1a1f28] dark:text-neutral-100">Up to ₹1,150 / sq.ft</option>
+                  <option value={1050} className="dark:bg-[#1a1f28] dark:text-neutral-100">Up to ₹1,050 / sq.ft</option>
                 </select>
               </label>
 
@@ -376,7 +376,7 @@ export const HomePage: React.FC = () => {
                 );
               })}
             </div>
-            <div className="lg:sticky lg:top-[152px] lg:col-span-6 lg:h-[620px]">
+            <div className="lg:sticky lg:top-[152px] lg:col-span-6 lg:h-[520px]">
               <BidarMap
                 layouts={filteredLayouts}
                 selectedId={mapSelectedId}
